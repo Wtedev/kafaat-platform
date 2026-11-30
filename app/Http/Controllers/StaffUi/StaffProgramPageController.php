@@ -275,6 +275,7 @@ class StaffProgramPageController extends Controller
             'certSurveyAnswers' => $service->surveyAnswers($surveys, $ids),
             'certIssued' => $service->certificates($program),
             'certCanIssue' => CertificateAuthorization::canIssue($actor),
+            'certCanExport' => $actor->can('exportRegistrants', $program),
             'certBackgroundReady' => $service->backgroundReady($program),
             'certDesignerUrl' => route('certificate-designer.edit', $program),
         ];

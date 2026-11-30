@@ -4248,3 +4248,12 @@ a.sui-menu-item {
     display: grid;
     gap: var(--sui-space-4);
 }
+
+.sui-cert-bar [hidden] {
+    display: none;
+}
+
+.sui-cert-bar [data-cert-selected-label] {
+    font-size: 13px;
+    color: var(--sui-text-muted, #5b6472);
+}

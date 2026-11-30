@@ -10,6 +10,7 @@ use App\Models\ProgramAttendanceMark;
 use App\Models\ProgramRegistration;
 use App\Models\ProgramSurvey;
 use App\Models\TrainingProgram;
+use App\Services\Identity\IdentityNumberService;
 use App\Support\ArabicText;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
@@ -45,9 +46,17 @@ final class StaffProgramCertificates
         $search = trim($search);
         if ($search !== '') {
             $like = '%'.ArabicText::fold($search).'%';
-            $query->where(function (Builder $match) use ($like): void {
+            $digits = IdentityNumberService::normalize($search);
+            $query->where(function (Builder $match) use ($like, $digits): void {
                 foreach (['users.name', 'users.first_name', 'users.father_name', 'users.grandfather_name', 'users.family_name'] as $column) {
                     $match->orWhereRaw(ArabicText::sqlFoldColumn($column).' LIKE ?', [$like]);
+                }
+                // Identity numbers are stored hashed: a full 10-digit number matches exactly,
+                // and four digits match the last four.
+                if ($digits !== null && IdentityNumberService::isValidFormat($digits)) {
+                    $match->orWhere('users.identity_number_lookup_hash', IdentityNumberService::generateLookupHash($digits));
+                } elseif ($digits !== null && strlen($digits) === 4) {
+                    $match->orWhere('users.identity_number_last4', $digits);
                 }
             });
         }
@@ -151,6 +160,70 @@ final class StaffProgramCertificates
             ->where('certificateable_id', $program->getKey())
             ->get()
             ->keyBy('user_id');
+    }
+
+    /**
+     * The tab as a plain table for Excel / PDF: the same columns the staff see,
+     * for the chosen registrations (or every matching row when none is chosen).
+     *
+     * @param  list<int>  $registrationIds
+     * @return array{headings: list<string>, rows: list<list<string>>}
+     */
+    public function exportTable(TrainingProgram $program, array $registrationIds, string $search = ''): array
+    {
+        $query = $this->rows($program, $search)->with('user:id,name,first_name,father_name,grandfather_name,family_name');
+        if ($registrationIds !== []) {
+            $query->whereIn('program_registrations.id', $registrationIds);
+        }
+        $registrations = $query->get();
+        $ids = $registrations->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        $days = $this->days($program);
+        $checkIns = $this->checkIns($days, $ids);
+        $surveys = $this->surveys($program);
+        $answers = $this->surveyAnswers($surveys, $ids);
+        $issued = $this->certificates($program);
+
+        $tz = (string) config('app.timezone');
+        $time = static fn (Carbon $at): string => en_digits(ar_date($at->copy()->timezone($tz), 'd MMM y')).' '.$at->copy()->timezone($tz)->format('H:i');
+
+        $headings = ['المتدرب'];
+        foreach ($days as $day) {
+            $headings[] = (string) $day->name;
+        }
+        foreach (self::SURVEY_COLUMNS as $type => $label) {
+            if ($surveys[$type] !== null) {
+                $headings[] = $label;
+            }
+        }
+        array_push($headings, 'الشهادة', 'رقم الشهادة', 'تاريخ الإصدار');
+
+        $rows = [];
+        foreach ($registrations as $registration) {
+            $row = [(string) ($registration->user?->fullName() ?: $registration->user?->name ?: '—')];
+            foreach ($days as $day) {
+                $at = $checkIns[(int) $registration->id][(int) $day->id] ?? null;
+                $row[] = $at instanceof Carbon ? $time($at) : 'لم يحضر';
+            }
+            foreach (array_keys(self::SURVEY_COLUMNS) as $type) {
+                if ($surveys[$type] === null) {
+                    continue;
+                }
+                $answer = $answers[(int) $registration->id][$type] ?? null;
+                $row[] = match (true) {
+                    $answer instanceof Carbon => $time($answer),
+                    $answer === true => 'تمّت التعبئة',
+                    default => 'لم يُعبَّأ',
+                };
+            }
+            $certificate = $issued->get($registration->user_id);
+            $row[] = $certificate ? 'مُصدرة' : 'لم تصدر';
+            $row[] = (string) ($certificate?->certificate_number ?? '');
+            $row[] = $certificate?->issued_at ? $time(Carbon::parse($certificate->issued_at)) : '';
+            $rows[] = $row;
+        }
+
+        return ['headings' => $headings, 'rows' => $rows];
     }
 
     public function backgroundReady(TrainingProgram $program): bool
