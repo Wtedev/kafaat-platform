@@ -44,13 +44,17 @@ final class ProgramCertificatesPdf
             'autoLangToFont' => false,
             'fontDir' => array_merge([resource_path('fonts/certificates')], (new ConfigVariables)->getDefaults()['fontDir']),
             'fontdata' => (new FontVariables)->getDefaults()['fontdata'] + [
+                'shamel' => ['R' => 'FFShamelFamily-SansOneBook.ttf', 'B' => 'FFShamelFamily-SansOneBold.ttf', 'useOTL' => 0xFF, 'useKashida' => 75],
+                // FF Shamel has no full Latin set (names typed in English, certificate numbers): fill gaps from IBM Plex.
                 'ibmplexsansarabic' => ['R' => 'IBMPlexSansArabic-Regular.ttf', 'B' => 'IBMPlexSansArabic-Bold.ttf', 'useOTL' => 0xFF, 'useKashida' => 75],
             ],
-            'default_font' => 'ibmplexsansarabic',
+            'default_font' => 'shamel',
+            'useSubstitutions' => true,
+            'backupSubsFont' => ['ibmplexsansarabic'],
         ]);
         $mpdf->SetTitle('الشهادات — '.$program->title);
         $mpdf->SetHTMLFooter(
-            '<table width="100%" style="border-collapse:collapse;font-family:ibmplexsansarabic;font-size:7.5pt;color:#6d6e71;border-top:0.3pt solid #c9d3df;">'
+            '<table width="100%" style="border-collapse:collapse;font-family:shamel;font-size:7.5pt;color:#6d6e71;border-top:0.3pt solid #c9d3df;">'
             .'<tr>'
             .'<td style="border:0;padding-top:2mm;text-align:right;">'
             .'<span style="color:#335483;font-weight:bold;">منصة كفاءات</span>'
