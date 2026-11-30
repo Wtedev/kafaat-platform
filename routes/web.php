@@ -223,6 +223,7 @@ Route::middleware(['auth', 'otp.verified', 'operational', 'staff-ui.preview:'.St
         Route::post('/programs/{program}/surveys/{survey}/window', [StaffProgramSurveyController::class, 'window'])->name('programs.surveys.window');
         Route::get('/programs/{program}/surveys/{survey}/export', [StaffProgramSurveyController::class, 'export'])->name('programs.surveys.export');
         Route::post('/programs/{program}/certificates/issue', [StaffProgramCertificateController::class, 'issue'])->name('programs.certificates.issue');
+        Route::post('/programs/{program}/certificates/export', [StaffProgramCertificateController::class, 'export'])->name('programs.certificates.export');
         Route::post('/programs/{program}/attendance', [StaffProgramAttendanceController::class, 'store'])->name('programs.attendance.store');
         Route::post('/programs/{program}/attendance/{link}', [StaffProgramAttendanceController::class, 'update'])->name('programs.attendance.update');
         Route::post('/programs/{program}/attendance/{link}/action', [StaffProgramAttendanceController::class, 'action'])->name('programs.attendance.action');

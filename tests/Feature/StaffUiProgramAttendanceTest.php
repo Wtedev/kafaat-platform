@@ -19,12 +19,15 @@ use App\Models\TrainingProgram;
 use App\Models\User;
 use App\Notifications\ProgramRegistrationApproved;
 use App\Services\Attendance\ProgramAttendanceLinkService;
+use App\Services\Identity\IdentityNumberService;
 use App\Services\Rbac\RbacCatalog;
+use App\Services\StaffUi\StaffProgramCertificates;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Maatwebsite\Excel\Facades\Excel;
 use Tests\Concerns\ActsAsOtpVerifiedUser;
 use Tests\Concerns\SeedsRbacRoles;
 use Tests\TestCase;
@@ -211,6 +214,76 @@ class StaffUiProgramAttendanceTest extends TestCase
             ->get(route('staff-ui.programs.tab', [$program, 'certificates']))
             ->assertOk()
             ->assertDontSee('إصدار للمحدد');
+    }
+
+    public function test_certificates_tab_searches_by_identity_number(): void
+    {
+        $admin = $this->admin();
+        $program = $this->program();
+        $withId = $this->registration($program, 'سارة الحربي');
+        $other = $this->registration($program, 'منى القحطاني');
+        $withId->user->forceFill(IdentityNumberService::prepareStoragePayload('1098765432'))->save();
+
+        foreach (['1098765432', '١٠٩٨٧٦٥٤٣٢', '5432'] as $query) {
+            $this->actingAsOtpVerified($admin)
+                ->get(route('staff-ui.programs.tab', [$program, 'certificates']).'?q='.urlencode($query))
+                ->assertOk()
+                ->assertSee(route('staff-ui.users.show', $withId->user_id))
+                ->assertDontSee(route('staff-ui.users.show', $other->user_id));
+        }
+
+        $this->actingAsOtpVerified($admin)
+            ->get(route('staff-ui.programs.tab', [$program, 'certificates']).'?q=1111111111')
+            ->assertOk()
+            ->assertSee('لا يوجد متدرب مطابق للبحث');
+    }
+
+    public function test_certificates_tab_exports_selected_or_all_rows_to_excel_and_pdf(): void
+    {
+        Excel::fake();
+        $admin = $this->admin();
+        $program = $this->program(['title' => 'برنامج القيادة']);
+        $a = $this->registration($program, 'نورة السعيد');
+        $b = $this->registration($program, 'خالد العمر');
+        $day = app(ProgramAttendanceLinkService::class)->create($program, 'اليوم الأول', 15);
+        app(ProgramAttendanceLinkService::class)->markManual($day, $a);
+        DB::table('program_surveys')->insert(['training_program_id' => $program->id, 'type' => 'post', 'public_token' => Str::random(40), 'is_anonymous' => false, 'created_at' => now(), 'updated_at' => now()]);
+        Certificate::query()->create(['user_id' => $a->user_id, 'certificateable_type' => $program->getMorphClass(), 'certificateable_id' => $program->id, 'certificate_number' => 'KF-2026-0001', 'verification_code' => Str::random(24), 'issued_at' => now()]);
+
+        $this->actingAsOtpVerified($admin)
+            ->get(route('staff-ui.programs.tab', [$program, 'certificates']))
+            ->assertSee('تصدير Excel')
+            ->assertSee('تصدير PDF')
+            ->assertSee('data-cert-issued', false);
+
+        $this->actingAsOtpVerified($admin)
+            ->post(route('staff-ui.programs.certificates.export', $program), ['format' => 'xlsx', 'ids' => [$a->id]])
+            ->assertOk();
+        Excel::assertDownloaded('شهادات-برنامج القيادة-'.now()->format('Y-m-d').'.xlsx', function ($export) {
+            $this->assertSame(['المتدرب', 'اليوم الأول', 'استبيان بعدي', 'الشهادة', 'رقم الشهادة', 'تاريخ الإصدار'], $export->headings());
+            $this->assertCount(1, $export->array());
+            $this->assertSame('نورة السعيد', $export->array()[0][0]);
+            $this->assertSame('لم يُعبَّأ', $export->array()[0][2]);
+            $this->assertSame('مُصدرة', $export->array()[0][3]);
+            $this->assertSame('KF-2026-0001', $export->array()[0][4]);
+
+            return true;
+        });
+
+        $table = app(StaffProgramCertificates::class)->exportTable($program, []);
+        $this->assertCount(2, $table['rows']);
+        $this->assertSame('لم يحضر', collect($table['rows'])->firstWhere(0, 'خالد العمر')[1]);
+
+        $pdf = $this->actingAsOtpVerified($admin)
+            ->post(route('staff-ui.programs.certificates.export', $program), ['format' => 'pdf']);
+        $pdf->assertOk();
+        $this->assertStringStartsWith('%PDF', $pdf->streamedContent());
+        $this->assertSame(2, DB::table('audit_logs')->where('action', 'program_certificates.exported')->count());
+
+        $noExport = $this->staff(['programs.view']);
+        $this->actingAsOtpVerified($noExport)
+            ->post(route('staff-ui.programs.certificates.export', $program), ['format' => 'xlsx'])
+            ->assertForbidden();
     }
 
     public function test_viewers_can_check_in_but_not_create_days(): void

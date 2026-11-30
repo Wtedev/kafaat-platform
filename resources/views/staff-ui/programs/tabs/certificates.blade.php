@@ -8,6 +8,7 @@
         ? en_digits(ar_date($at->copy()->timezone($tz), 'd MMM')).' '.$at->copy()->timezone($tz)->format('H:i')
         : null;
     $canSelect = $certCanIssue && $certBackgroundReady;
+    $canPick = $canSelect || $certCanExport;
 @endphp
 
 @if ($errors->any())
@@ -18,7 +19,7 @@
     <div class="sui-card__head sui-card__head--row">
         <div>
             <h2>الشهادات</h2>
-            <p>كل متدرب مقبول: وقت تحضيره في كل يوم، واستبياناته، وشهادته. حدّد من تُصدر لهم الشهادات.</p>
+            <p>يعرض الجدول لكل متدرب مقبول وقت تحضيره في كل يوم، واستبياناته، وشهادته. ويمكن تحديد متدربين لإصدار شهاداتهم أو لتصدير بياناتهم.</p>
         </div>
         <x-staff-ui.button variant="secondary" size="sm" icon="pen-tool" :href="$certDesignerUrl">تصميم الشهادة</x-staff-ui.button>
     </div>
@@ -28,7 +29,7 @@
     @endunless
 
     <form method="GET" action="{{ $tabUrl }}" class="sui-cert-search">
-        <x-staff-ui.input name="q" label="بحث" placeholder="اسم المتدرب" :value="$certSearch" />
+        <x-staff-ui.input name="q" label="بحث" placeholder="اسم المتدرب أو رقم الهوية" :value="$certSearch" />
         <x-staff-ui.button type="submit" size="sm">بحث</x-staff-ui.button>
         @if ($certSearch !== '')
             <x-staff-ui.button variant="ghost" size="sm" :href="$tabUrl">مسح</x-staff-ui.button>
@@ -36,7 +37,7 @@
     </form>
 
     @if ($certRows->isEmpty())
-        <p class="sui-program-muted">{{ $certSearch !== '' ? 'لا يوجد متدرب بهذا الاسم.' : 'لا يوجد متدربون مقبولون بعد.' }}</p>
+        <p class="sui-program-muted">{{ $certSearch !== '' ? 'لا يوجد متدرب مطابق للبحث. يُبحث برقم الهوية كاملاً (10 أرقام) أو بآخر 4 أرقام منه.' : 'لا يوجد متدربون مقبولون بعد.' }}</p>
     @else
         <form id="cert-issue" method="POST" action="{{ route('staff-ui.programs.certificates.issue', $program) }}" data-cert-form>
             @csrf
@@ -44,11 +45,21 @@
                 <input type="hidden" name="{{ $key }}" value="{{ $value }}">
             @endforeach
 
-            @if ($canSelect)
-                <div class="sui-reg-bulkbar" data-cert-bulkbar hidden>
-                    <span data-cert-selected-label></span>
+            @if ($canPick)
+                <div class="sui-reg-bulkbar sui-cert-bar" data-cert-bulkbar>
+                    <span data-cert-selected-label>لم يُحدَّد أحد؛ يشمل التصدير جميع المتدربين{{ $certSearch !== '' ? ' المطابقين للبحث' : '' }} ({{ en_num($certRows->total()) }}).</span>
                     <div class="sui-reg-bulkbar__actions">
-                        <x-staff-ui.button type="submit" size="sm" icon="award">إصدار للمحدد</x-staff-ui.button>
+                        @if ($certCanExport)
+                            <button type="submit" formaction="{{ route('staff-ui.programs.certificates.export', $program) }}" name="format" value="xlsx" class="sui-btn sui-btn--secondary sui-btn--sm" data-cert-export>
+                                <i data-lucide="file-spreadsheet" class="sui-icon"></i>تصدير Excel
+                            </button>
+                            <button type="submit" formaction="{{ route('staff-ui.programs.certificates.export', $program) }}" name="format" value="pdf" class="sui-btn sui-btn--secondary sui-btn--sm" data-cert-export>
+                                <i data-lucide="file-text" class="sui-icon"></i>تصدير PDF
+                            </button>
+                        @endif
+                        @if ($canSelect)
+                            <x-staff-ui.button type="submit" size="sm" icon="award" data-cert-issue hidden>إصدار للمحدد</x-staff-ui.button>
+                        @endif
                     </div>
                 </div>
             @endif
@@ -57,7 +68,7 @@
                 <table class="sui-table sui-cert-table">
                     <thead>
                         <tr>
-                            @if ($canSelect)
+                            @if ($canPick)
                                 <th class="sui-reg-table__check"><input type="checkbox" class="sui-check" data-cert-check-page aria-label="تحديد الصفحة"></th>
                             @endif
                             <th>المتدرب</th>
@@ -78,11 +89,9 @@
                                 $answers = $certSurveyAnswers[$row->id] ?? [];
                             @endphp
                             <tr>
-                                @if ($canSelect)
+                                @if ($canPick)
                                     <td class="sui-reg-table__check">
-                                        @unless ($issued)
-                                            <input type="checkbox" class="sui-check" name="ids[]" value="{{ $row->id }}" data-cert-check aria-label="تحديد {{ $row->user?->name }}">
-                                        @endunless
+                                        <input type="checkbox" class="sui-check" name="ids[]" value="{{ $row->id }}" data-cert-check @if ($issued) data-cert-issued @endif aria-label="تحديد {{ $row->user?->name }}">
                                     </td>
                                 @endif
                                 <td data-label="المتدرب"><a class="sui-reg-name" href="{{ route('staff-ui.users.show', $row->user_id) }}">{{ $row->user?->name ?? '—' }}</a></td>
@@ -144,19 +153,21 @@
     @endif
 </section>
 
-@if ($canSelect)
+@if ($canPick)
     <script>
         (() => {
             const form = document.querySelector('[data-cert-form]');
             if (!form) return;
             const page = form.querySelector('[data-cert-check-page]');
             const checks = () => [...form.querySelectorAll('[data-cert-check]')];
-            const bar = form.querySelector('[data-cert-bulkbar]');
             const label = form.querySelector('[data-cert-selected-label]');
+            const issue = form.querySelector('[data-cert-issue]');
+            const idle = label?.textContent ?? '';
+            const toIssue = () => checks().filter((c) => c.checked && !c.hasAttribute('data-cert-issued')).length;
             const sync = () => {
                 const n = checks().filter((c) => c.checked).length;
-                bar.hidden = n === 0;
-                label.textContent = `محدد ${n}`;
+                if (label) label.textContent = n === 0 ? idle : `محدد ${n}؛ يشمل التصدير المحددين فقط.`;
+                if (issue) issue.hidden = toIssue() === 0;
                 if (page) page.checked = n > 0 && n === checks().length;
             };
             page?.addEventListener('change', () => { checks().forEach((c) => { c.checked = page.checked; }); sync(); });
@@ -166,8 +177,8 @@
                 checks().forEach((c) => { c.checked = false; });
             }));
             form.addEventListener('submit', (e) => {
-                if (e.submitter?.matches('[data-cert-manual]')) return;
-                const n = e.submitter?.matches('[data-cert-one]') ? 1 : checks().filter((c) => c.checked).length;
+                if (e.submitter?.matches('[data-cert-manual], [data-cert-export]')) return;
+                const n = e.submitter?.matches('[data-cert-one]') ? 1 : toIssue();
                 if (!confirm(`إصدار ${n} شهادة وإرسالها إلى المتدربين بالبريد الإلكتروني؟`)) e.preventDefault();
             });
         })();
