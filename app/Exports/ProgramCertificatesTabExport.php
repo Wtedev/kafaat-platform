@@ -46,6 +46,13 @@ class ProgramCertificatesTabExport implements FromArray, ShouldAutoSize, WithEve
                 $sheet->setRightToLeft(true);
                 $sheet->getStyle('1:1')->getFont()->setBold(true);
                 $sheet->freezePane('B2');
+
+                // Source line under the table.
+                $row = $sheet->getHighestRow() + 2;
+                $sheet->setCellValue('A'.$row, 'صادر من منصة كفاءات · kafaat.org.sa · '.now()->timezone((string) config('app.timezone'))->format('Y-m-d H:i'));
+                // Merged so it does not widen the name column when columns auto-size.
+                $sheet->mergeCells('A'.$row.':'.$sheet->getHighestColumn().$row);
+                $sheet->getStyle('A'.$row)->getFont()->setItalic(true)->setSize(9)->getColor()->setARGB('FF6B7280');
             },
         ];
     }

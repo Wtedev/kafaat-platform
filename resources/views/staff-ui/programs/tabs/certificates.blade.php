@@ -39,7 +39,7 @@
     @if ($certRows->isEmpty())
         <p class="sui-program-muted">{{ $certSearch !== '' ? 'لا يوجد متدرب مطابق للبحث. يُبحث برقم الهوية كاملاً (10 أرقام) أو بآخر 4 أرقام منه.' : 'لا يوجد متدربون مقبولون بعد.' }}</p>
     @else
-        <form id="cert-issue" method="POST" action="{{ route('staff-ui.programs.certificates.issue', $program) }}" data-cert-form>
+        <form id="cert-issue" method="POST" action="{{ route('staff-ui.programs.certificates.issue', $program) }}" data-cert-form data-cert-key="cert-selection-{{ $program->id }}">
             @csrf
             @foreach ($keep as $key => $value)
                 <input type="hidden" name="{{ $key }}" value="{{ $value }}">
@@ -48,6 +48,7 @@
             @if ($canPick)
                 <div class="sui-reg-bulkbar sui-cert-bar" data-cert-bulkbar>
                     <span data-cert-selected-label>لم يُحدَّد أحد؛ يشمل التصدير جميع المتدربين{{ $certSearch !== '' ? ' المطابقين للبحث' : '' }} ({{ en_num($certRows->total()) }}).</span>
+                    <button type="button" class="sui-staff-clear" data-cert-clear hidden>إلغاء التحديد</button>
                     <div class="sui-reg-bulkbar__actions">
                         @if ($certCanExport)
                             <button type="submit" formaction="{{ route('staff-ui.programs.certificates.export', $program) }}" name="format" value="xlsx" class="sui-btn sui-btn--secondary sui-btn--sm" data-cert-export>
@@ -158,29 +159,87 @@
         (() => {
             const form = document.querySelector('[data-cert-form]');
             if (!form) return;
+            // The selection is kept per program for this browser tab, so it survives new searches and pages.
+            const key = form.dataset.certKey;
+            const load = () => { try { return JSON.parse(sessionStorage.getItem(key) || '{}'); } catch (e) { return {}; } };
+            const save = (sel) => { try { sessionStorage.setItem(key, JSON.stringify(sel)); } catch (e) { /* storage unavailable */ } };
+            let selected = load();
+
             const page = form.querySelector('[data-cert-check-page]');
             const checks = () => [...form.querySelectorAll('[data-cert-check]')];
             const label = form.querySelector('[data-cert-selected-label]');
             const issue = form.querySelector('[data-cert-issue]');
+            const clear = form.querySelector('[data-cert-clear]');
             const idle = label?.textContent ?? '';
-            const toIssue = () => checks().filter((c) => c.checked && !c.hasAttribute('data-cert-issued')).length;
+
+            // Rows on this page: restore their state and refresh whether they already have a certificate.
+            checks().forEach((c) => {
+                if (c.value in selected) {
+                    c.checked = true;
+                    selected[c.value] = c.hasAttribute('data-cert-issued');
+                }
+            });
+            save(selected);
+
+            const ids = () => Object.keys(selected);
+            const toIssue = () => Object.values(selected).filter((issued) => !issued).length;
             const sync = () => {
-                const n = checks().filter((c) => c.checked).length;
-                if (label) label.textContent = n === 0 ? idle : `محدد ${n}؛ يشمل التصدير المحددين فقط.`;
+                const n = ids().length;
+                const here = checks().filter((c) => c.checked).length;
+                const away = n - here;
+                if (label) {
+                    label.textContent = n === 0
+                        ? idle
+                        : `محدد ${n}${away > 0 ? ` (منهم ${away} من بحث أو صفحة أخرى)` : ''}؛ يشمل التصدير المحددين فقط.`;
+                }
                 if (issue) issue.hidden = toIssue() === 0;
-                if (page) page.checked = n > 0 && n === checks().length;
+                if (clear) clear.hidden = n === 0;
+                if (page) page.checked = checks().length > 0 && checks().every((c) => c.checked);
             };
-            page?.addEventListener('change', () => { checks().forEach((c) => { c.checked = page.checked; }); sync(); });
-            form.addEventListener('change', (e) => { if (e.target.matches('[data-cert-check]')) sync(); });
+            const toggle = (c) => {
+                if (c.checked) selected[c.value] = c.hasAttribute('data-cert-issued');
+                else delete selected[c.value];
+            };
+
+            page?.addEventListener('change', () => { checks().forEach((c) => { c.checked = page.checked; toggle(c); }); save(selected); sync(); });
+            form.addEventListener('change', (e) => { if (e.target.matches('[data-cert-check]')) { toggle(e.target); save(selected); sync(); } });
+            clear?.addEventListener('click', () => { selected = {}; save(selected); checks().forEach((c) => { c.checked = false; }); sync(); });
+
             // A single «إصدار» button issues only its own row, whatever is ticked.
+            let single = false;
             form.querySelectorAll('[data-cert-one]').forEach((btn) => btn.addEventListener('click', () => {
+                single = true;
                 checks().forEach((c) => { c.checked = false; });
             }));
+
             form.addEventListener('submit', (e) => {
-                if (e.submitter?.matches('[data-cert-manual], [data-cert-export]')) return;
-                const n = e.submitter?.matches('[data-cert-one]') ? 1 : toIssue();
-                if (!confirm(`إصدار ${n} شهادة وإرسالها إلى المتدربين بالبريد الإلكتروني؟`)) e.preventDefault();
+                form.querySelectorAll('[data-cert-carried]').forEach((el) => el.remove());
+                const s = e.submitter;
+                if (s?.matches('[data-cert-manual]')) return;
+                if (!single) {
+                    // Send the selection made in other searches or pages too.
+                    const here = new Set(checks().filter((c) => c.checked).map((c) => c.value));
+                    ids().filter((id) => !here.has(id)).forEach((id) => {
+                        const input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = 'ids[]';
+                        input.value = id;
+                        input.dataset.certCarried = '';
+                        form.appendChild(input);
+                    });
+                }
+                if (s?.matches('[data-cert-export]')) return;
+                const n = single ? 1 : toIssue();
+                if (!confirm(`إصدار ${n} شهادة وإرسالها إلى المتدربين بالبريد الإلكتروني؟`)) {
+                    e.preventDefault();
+                    if (single) { single = false; checks().forEach((c) => { c.checked = c.value in selected; }); }
+                    return;
+                }
+                // After issuing the selection, start a fresh one.
+                if (!single) save({});
             });
+
+            sync();
         })();
     </script>
 @endif
