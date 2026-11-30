@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <style>
-        body { font-family: ibmplexsansarabic; font-size: 8pt; color: #1f2a37; }
+        body { font-family: shamel; font-size: 8pt; color: #1f2a37; }
         .head { width: 100%; border-collapse: collapse; margin-bottom: 4mm; }
         .head td { border: 0; padding: 0; vertical-align: middle; }
         .eyebrow { font-size: 8pt; color: #6d6e71; margin: 0 0 1mm; }
