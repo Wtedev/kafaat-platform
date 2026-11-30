@@ -54,7 +54,7 @@ final class ProgramCertificatesPdf
             .'<tr>'
             .'<td style="border:0;padding-top:2mm;text-align:right;">'
             .'<span style="color:#335483;font-weight:bold;">منصة كفاءات</span>'
-            .' &nbsp;|&nbsp; وثيقة صادرة إلكترونياً من منصة جمعية كفاءات الأهلية'
+            .' &nbsp;|&nbsp; تقرير صادر إلكترونياً من منصة جمعية كفاءات الأهلية'
             .'</td>'
             .'<td style="border:0;padding-top:2mm;text-align:left;">صفحة {PAGENO} من {nbpg}</td>'
             .'</tr></table>'
