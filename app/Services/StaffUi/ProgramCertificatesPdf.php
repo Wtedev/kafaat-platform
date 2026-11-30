@@ -48,7 +48,12 @@ final class ProgramCertificatesPdf
             'default_font' => 'ibmplexsansarabic',
         ]);
         $mpdf->SetTitle('الشهادات — '.$program->title);
-        $mpdf->setFooter('{PAGENO} / {nbpg}');
+        $mpdf->SetHTMLFooter(
+            '<table width="100%" style="border-top:0.5pt solid #d5dde8;font-family:ibmplexsansarabic;font-size:8pt;color:#6b7280;"><tr>'
+            .'<td style="border:0;background:none;text-align:right;padding-top:4pt;">صادر من منصة كفاءات · kafaat.org.sa</td>'
+            .'<td style="border:0;background:none;text-align:left;padding-top:4pt;" dir="ltr">{PAGENO} / {nbpg}</td>'
+            .'</tr></table>'
+        );
         $mpdf->WriteHTML($html);
 
         return $mpdf->Output('', Destination::STRING_RETURN);
