@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <style>
-        body { font-family: ibmplexsansarabic; font-size: 9pt; color: #1f2a37; }
+        body { font-family: ibmplexsansarabic; font-size: 8pt; color: #1f2a37; }
         .head { width: 100%; border-collapse: collapse; margin-bottom: 4mm; }
         .head td { border: 0; padding: 0; vertical-align: middle; }
         .eyebrow { font-size: 8pt; color: #6d6e71; margin: 0 0 1mm; }
@@ -11,8 +11,8 @@
         .meta { font-size: 8.5pt; color: #6d6e71; margin: 0; }
         .rule { height: 0.8mm; background: #335483; margin: 0 0 5mm; }
         table.data { width: 100%; border-collapse: collapse; }
-        table.data th { background: #335483; color: #ffffff; font-weight: bold; text-align: right; padding: 2.2mm 2mm; border: 0.3pt solid #335483; }
-        table.data td { padding: 2mm; border-bottom: 0.3pt solid #dfe5ee; text-align: right; vertical-align: top; }
+        table.data th { background: #335483; color: #ffffff; font-weight: bold; text-align: right; padding: 2mm 1.5mm; border: 0.3pt solid #335483; }
+        table.data td { padding: 1.8mm 1.5mm; border-bottom: 0.3pt solid #dfe5ee; text-align: right; vertical-align: top; }
         table.data tr.alt td { background: #f5f8fb; }
     </style>
 </head>

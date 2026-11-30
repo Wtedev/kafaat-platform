@@ -9,7 +9,7 @@ use Mpdf\Mpdf;
 use Mpdf\Output\Destination;
 
 /**
- * The certificates tab as a landscape Arabic PDF table.
+ * The certificates tab as a portrait Arabic PDF table.
  */
 final class ProgramCertificatesPdf
 {
@@ -32,7 +32,7 @@ final class ProgramCertificatesPdf
 
         $mpdf = new Mpdf([
             'mode' => 'utf-8',
-            'format' => 'A4-L',
+            'format' => 'A4',
             'margin_left' => 10,
             'margin_right' => 10,
             'margin_top' => 12,
