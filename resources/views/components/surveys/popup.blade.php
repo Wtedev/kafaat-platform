@@ -89,7 +89,7 @@
                         $required = (bool) $question->required;
                     @endphp
                     <fieldset class="survey-popup-question" data-survey-question @if ($required) data-required @endif>
-                        <legend class="flex items-start gap-3 font-semibold text-[#173F73]">
+                        <legend class="survey-popup-legend flex items-start gap-3 font-semibold text-[#173F73]">
                             <span class="survey-popup-index">{{ $number }}</span>
                             <span class="leading-7">
                                 {{ $question->prompt }}
@@ -99,8 +99,8 @@
 
                         @if ($question->type === \App\Enums\SurveyQuestionType::Scale)
                             <div class="survey-popup-scale" dir="ltr">
-                                @if (filled($question->scale_min_label))
-                                    <span class="text-xs text-gray-600">{{ $question->scale_min_label }}</span>
+                                @if (filled($question->scale_max_label))
+                                    <span class="text-xs text-gray-600">{{ $question->scale_max_label }}</span>
                                 @endif
                                 <div class="survey-popup-stars">
                                     @for ($score = 5; $score >= 1; $score--)
@@ -108,8 +108,8 @@
                                         <label for="{{ $id }}-q{{ $question->id }}-{{ $score }}" aria-label="{{ $score }} من 5">★</label>
                                     @endfor
                                 </div>
-                                @if (filled($question->scale_max_label))
-                                    <span class="text-xs text-gray-600">{{ $question->scale_max_label }}</span>
+                                @if (filled($question->scale_min_label))
+                                    <span class="text-xs text-gray-600">{{ $question->scale_min_label }}</span>
                                 @endif
                             </div>
                         @elseif ($question->type === \App\Enums\SurveyQuestionType::Single)
@@ -162,6 +162,9 @@
 .survey-popup::backdrop { background: rgba(18, 28, 51, 0.55); }
 .survey-popup-kicker { display: inline-flex; align-items: center; border-radius: 999px; background: #e8eef5; color: #335483; padding: 0.15rem 0.7rem; font-size: 0.75rem; font-weight: 700; }
 .survey-popup-question { border: 1px solid #e6edf4; border-radius: 1rem; background: #fff; padding: 1rem 1rem 0.9rem; }
+
+.survey-popup-legend { float: right; width: 100%; padding: 0; }
+.survey-popup-legend + * { clear: both; }
 .survey-popup-question + .survey-popup-question { margin-top: 0.85rem; }
 .survey-popup-question.is-missing { border-color: #f5c4c0; background: #fffafa; }
 .survey-popup-index { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 1.6rem; height: 1.6rem; border-radius: 999px; background: #335483; color: #fff; font-size: 0.8rem; font-weight: 700; }
