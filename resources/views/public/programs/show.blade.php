@@ -161,7 +161,7 @@ $staffPreview = (bool) ($staffPreview ?? false);
                 :action="route('public.programs.register', $trainingProgram->slug)"
                 :ack-label="$ackLabel"
                 :title="$trainingProgram->title"
-                :open="$errors->any()"
+                :open="$errors->any() && ! $errors->has('pre_survey.*')"
             />
             @else
             <form method="POST" action="{{ route('public.programs.register', $trainingProgram->slug) }}" id="program-register-form" class="program-register-form space-y-4">
@@ -184,6 +184,17 @@ $staffPreview = (bool) ($staffPreview ?? false);
                     <x-public.register-cta-button type="submit">سجّل في البرنامج</x-public.register-cta-button>
                 </div>
             </form>
+            @endif
+            @if ($preSurvey ?? null)
+            <x-surveys.popup
+                id="pre-survey-dialog"
+                :groups="[['survey' => $preSurvey, 'name' => 'pre_survey']]"
+                kicker="الاستبيان القبلي"
+                :title="$trainingProgram->title"
+                intro="خطوة أخيرة قبل إرسال طلب التسجيل: أجب عن الأسئلة التالية لنقيس معرفتك قبل البرنامج."
+                gate-form="program-register-form"
+                submit-label="إرسال الإجابات وإكمال التسجيل"
+            />
             @endif
             @elseif (! auth()->check())
             <div class="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-center sm:justify-end">

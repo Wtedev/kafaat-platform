@@ -30,7 +30,7 @@
     @if ($open) data-open-on-load @endif
     aria-labelledby="program-register-count"
 >
-    <form method="POST" action="{{ $action }}" class="flex max-h-[min(40rem,calc(100dvh-2rem))] flex-col">
+    <form method="POST" action="{{ $action }}" id="program-register-form" class="flex max-h-[min(40rem,calc(100dvh-2rem))] flex-col">
         @csrf
         <div class="border-b border-[#e6edf5] px-5 pb-4 pt-4 sm:px-6">
             <div class="flex items-center justify-between gap-3">

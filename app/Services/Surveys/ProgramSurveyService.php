@@ -5,6 +5,7 @@ namespace App\Services\Surveys;
 use App\Enums\RegistrationStatus;
 use App\Enums\SurveyQuestionType;
 use App\Enums\SurveyType;
+use App\Models\Certificate;
 use App\Models\ProgramRegistration;
 use App\Models\ProgramSurvey;
 use App\Models\ProgramSurveyQuestion;
@@ -39,6 +40,114 @@ final class ProgramSurveyService
     public const QUESTIONS_LOCKED_MESSAGE = 'لا يمكن تعديل أسئلة القبلي أو البعدي بعد وصول أي رد، حتى تبقى المقارنة بينهما صحيحة.';
 
     public const POST_FOLLOWS_PRE_MESSAGE = 'أسئلة البعدي نسخة من القبلي ولا تُعدَّل بشكل مستقل.';
+
+    public const CERTIFICATE_SURVEYS_REQUIRED_MESSAGE = 'أجب عن أسئلة التقييم أولًا لتتمكن من تحميل شهادتك.';
+
+    /**
+     * Pre survey shown as a popup when a beneficiary requests registration.
+     * Returns null when the program has no pre questions, the pre survey has
+     * already closed, or this user answered it on an earlier registration.
+     */
+    public function registrationPreSurvey(TrainingProgram $program, ?User $user): ?ProgramSurvey
+    {
+        $survey = $program->surveys()
+            ->where('type', SurveyType::Pre->value)
+            ->with('questions')
+            ->first();
+
+        if ($survey === null || $survey->questions->isEmpty()) {
+            return null;
+        }
+
+        if ($survey->closes_at !== null && now()->gt($survey->closes_at)) {
+            return null;
+        }
+
+        if ($user !== null && $this->userAnswered($survey, $user)) {
+            return null;
+        }
+
+        return $survey;
+    }
+
+    /**
+     * Post + satisfaction surveys the certificate owner still has to answer
+     * before downloading a program certificate. Window dates are ignored here:
+     * answering is mandatory for the download, so it must always be possible.
+     *
+     * @return array{registration: ?ProgramRegistration, surveys: Collection<int, ProgramSurvey>}
+     */
+    public function pendingCertificateSurveys(Certificate $certificate): array
+    {
+        $none = ['registration' => null, 'surveys' => collect()];
+
+        if ($certificate->certificateable_type !== TrainingProgram::class) {
+            return $none;
+        }
+
+        $registration = ProgramRegistration::query()
+            ->where('training_program_id', $certificate->certificateable_id)
+            ->where('user_id', $certificate->user_id)
+            ->orderByRaw('case when status in (?, ?) then 0 else 1 end', [
+                RegistrationStatus::Approved->value,
+                RegistrationStatus::Completed->value,
+            ])
+            ->latest('id')
+            ->first();
+
+        if ($registration === null) {
+            return $none;
+        }
+
+        $surveys = ProgramSurvey::query()
+            ->where('training_program_id', $certificate->certificateable_id)
+            ->whereIn('type', [SurveyType::Post->value, SurveyType::Satisfaction->value])
+            ->with('questions')
+            ->get()
+            ->filter(fn (ProgramSurvey $survey): bool => $survey->questions->isNotEmpty()
+                && ! $this->alreadyAnswered($survey, $registration))
+            // Post (impact) questions first, then satisfaction.
+            ->sortBy(fn (ProgramSurvey $survey): int => $survey->type === SurveyType::Post ? 0 : 1)
+            ->values();
+
+        return ['registration' => $surveys->isEmpty() ? null : $registration, 'surveys' => $surveys];
+    }
+
+    /**
+     * Validate raw answers for a survey. Error keys are "{$errorPrefix}.{questionId}".
+     *
+     * @param  array<int|string, mixed>  $answers
+     * @return array<int, mixed>
+     */
+    public function packAnswers(ProgramSurvey $survey, array $answers, string $errorPrefix = 'answers'): array
+    {
+        return $this->validateAnswers($survey, $answers, $errorPrefix);
+    }
+
+    /**
+     * Store already-validated answers for a registration (popup flows).
+     * Skips the open window and registration status checks on purpose.
+     *
+     * @param  array<int, mixed>  $packed
+     */
+    public function recordFor(ProgramSurvey $survey, ProgramRegistration $registration, array $packed): void
+    {
+        if ($this->alreadyAnswered($survey, $registration)) {
+            return;
+        }
+
+        $this->store($survey, $registration, $packed);
+    }
+
+    private function userAnswered(ProgramSurvey $survey, User $user): bool
+    {
+        return $this->answerRows($survey)
+            ->whereIn('registration_id', ProgramRegistration::query()
+                ->where('training_program_id', $survey->training_program_id)
+                ->where('user_id', $user->id)
+                ->select('id'))
+            ->exists();
+    }
 
     public function provision(TrainingProgram $program, SurveyTemplate $preTemplate, SurveyTemplate $satisfactionTemplate): void
     {
@@ -191,6 +300,14 @@ final class ProgramSurveyService
 
         $packed = $this->validateAnswers($survey, $answers);
 
+        $this->store($survey, $registration, $packed);
+    }
+
+    /**
+     * @param  array<int, mixed>  $packed
+     */
+    private function store(ProgramSurvey $survey, ProgramRegistration $registration, array $packed): void
+    {
         DB::transaction(function () use ($survey, $registration, $packed): void {
             $response = SurveyResponse::query()->create([
                 'program_survey_id' => $survey->id,
@@ -510,7 +627,7 @@ final class ProgramSurveyService
      * @param  array<int|string, mixed>  $answers
      * @return array<int, mixed>
      */
-    private function validateAnswers(ProgramSurvey $survey, array $answers): array
+    private function validateAnswers(ProgramSurvey $survey, array $answers, string $errorPrefix = 'answers'): array
     {
         $packed = [];
         $errors = [];
@@ -520,7 +637,7 @@ final class ProgramSurveyService
             $value = $this->normalizeAnswer($question, $raw);
             if ($value === null) {
                 if ($question->required) {
-                    $errors['answers.'.$question->id] = 'أجب عن السؤال: '.$question->prompt;
+                    $errors[$errorPrefix.'.'.$question->id] = 'أجب عن السؤال: '.$question->prompt;
                 }
 
                 continue;

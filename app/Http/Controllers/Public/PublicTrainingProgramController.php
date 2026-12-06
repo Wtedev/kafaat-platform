@@ -11,6 +11,7 @@ use App\Models\ProgramRegistration;
 use App\Models\TrainingProgram;
 use App\Services\ProgramAcceptanceConditionEvaluator;
 use App\Services\ProgramRegistrationService;
+use App\Services\Surveys\ProgramSurveyService;
 use App\Support\ProgramAcceptanceConditions;
 use App\Support\ProgramRegistrationQuestions;
 use App\Support\ProgramRegistrationSuccessPresenter;
@@ -21,6 +22,7 @@ class PublicTrainingProgramController extends Controller
     public function __construct(
         private readonly ProgramRegistrationService $registrationService,
         private readonly ProgramAcceptanceConditionEvaluator $acceptanceEvaluator,
+        private readonly ProgramSurveyService $surveys,
     ) {}
 
     public function index()
@@ -71,7 +73,11 @@ class PublicTrainingProgramController extends Controller
             }
         }
 
-        return view('public.programs.show', compact('trainingProgram', 'userRegistration', 'acceptanceEvaluation'));
+        $preSurvey = auth()->check() && $userRegistration === null
+            ? $this->surveys->registrationPreSurvey($trainingProgram, auth()->user())
+            : null;
+
+        return view('public.programs.show', compact('trainingProgram', 'userRegistration', 'acceptanceEvaluation', 'preSurvey'));
     }
 
     public function register(Request $request, TrainingProgram $trainingProgram)
@@ -112,12 +118,24 @@ class PublicTrainingProgramController extends Controller
             ],
         );
 
+        // Pre survey popup: answering it is required to complete the registration request.
+        $preSurvey = $this->surveys->registrationPreSurvey($trainingProgram, $request->user());
+        $preAnswers = $preSurvey === null ? [] : $this->surveys->packAnswers(
+            $preSurvey,
+            (array) $request->input('pre_survey', []),
+            'pre_survey',
+        );
+
         try {
             $registration = $this->registrationService->register(
                 $trainingProgram,
                 $request->user(),
                 ProgramRegistrationQuestions::answersFrom($request, $questions),
             );
+
+            if ($preSurvey !== null) {
+                $this->surveys->recordFor($preSurvey, $registration, $preAnswers);
+            }
 
             return redirect()->route('public.programs.registered', [
                 'trainingProgram' => $trainingProgram->slug,
