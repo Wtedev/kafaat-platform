@@ -315,7 +315,8 @@ class ProgramAcceptanceConditionsRegistrationTest extends TestCase
         $this->get(route('public.programs.show', $program))
             ->assertOk()
             ->assertSee('من 18 إلى 38 سنة')
-            ->assertSee('سعوديون وسعوديات')
+            ->assertSee('سعوديات')
+            ->assertDontSee('سعوديون وسعوديات')
             ->assertSee('إناث')
             ->assertDontSee('ذكور وإناث');
 
