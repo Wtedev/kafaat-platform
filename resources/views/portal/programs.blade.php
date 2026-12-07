@@ -256,10 +256,10 @@ $statusLabels = [
                                         <span class="font-semibold text-gray-400">غير متاح</span>
                                         @elseif ($surveyAnswered)
                                         <span class="font-semibold text-[#1a9399]">مكتمل</span>
-                                        @elseif ($survey->isOpen())
-                                        <a href="{{ $survey->publicUrl() }}" class="inline-flex items-center rounded-lg px-2.5 py-1 text-[11px] font-semibold text-white transition hover:opacity-90" style="background:#335483">تعبئة</a>
+                                        @elseif ($slot['type'] === SurveyType::Pre)
+                                        <span class="font-semibold text-gray-400">لم يُستكمل</span>
                                         @else
-                                        <span class="font-semibold text-gray-400">مغلق</span>
+                                        <span class="font-semibold text-gray-400">عند تحميل الشهادة</span>
                                         @endif
                                     </li>
                                 @endforeach

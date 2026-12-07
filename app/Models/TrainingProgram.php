@@ -468,7 +468,12 @@ class TrainingProgram extends Model
 
         $days = max(1, (int) $this->start_date->diffInDays($this->end_date) + 1);
 
-        return sprintf('%d يوماً', $days);
+        return match (true) {
+            $days === 1 => 'يوم واحد',
+            $days === 2 => 'يومان',
+            $days <= 10 => sprintf('%d أيام', $days),
+            default => sprintf('%d يوماً', $days),
+        };
     }
 
     /**

@@ -86,7 +86,9 @@ class StaffProgramSurveyController extends Controller
         $editableQuestions = $survey->type !== SurveyType::Post && ! $this->surveys->questionsLocked($survey);
 
         try {
-            $this->surveys->updateWindow($survey, $this->localTime($data['opens_at'] ?? null), $this->localTime($data['closes_at'] ?? null));
+            if ($request->has('opens_at') || $request->has('closes_at')) {
+                $this->surveys->updateWindow($survey, $this->localTime($data['opens_at'] ?? null), $this->localTime($data['closes_at'] ?? null));
+            }
             if ($editableQuestions && $request->boolean('has_questions')) {
                 $this->surveys->replaceQuestions($survey, array_map(fn (array $q): array => [
                     ...$q,

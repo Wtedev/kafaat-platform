@@ -292,6 +292,18 @@ final class ProgramAcceptanceConditions
     /**
      * Public-page gender line. An empty list means everyone.
      */
+    /**
+     * "Saudi only" label that agrees with the program's gender condition.
+     */
+    public static function publicNationalityLabel(?array $conditions): string
+    {
+        return match (self::publicGenderLabel($conditions)) {
+            'إناث' => 'سعوديات',
+            'ذكور' => 'سعوديون',
+            default => 'سعوديون وسعوديات',
+        };
+    }
+
     public static function publicGenderLabel(?array $conditions): string
     {
         $normalized = self::normalize($conditions);

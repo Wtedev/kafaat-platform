@@ -45,8 +45,9 @@ final class ProgramSurveyService
 
     /**
      * Pre survey shown as a popup when a beneficiary requests registration.
-     * Returns null when the program has no pre questions, the pre survey has
-     * already closed, or this user answered it on an earlier registration.
+     * This is the only way to answer it, so it ignores the open/close window.
+     * Returns null when the program has no pre questions or this user answered
+     * it on an earlier registration.
      */
     public function registrationPreSurvey(TrainingProgram $program, ?User $user): ?ProgramSurvey
     {
@@ -56,10 +57,6 @@ final class ProgramSurveyService
             ->first();
 
         if ($survey === null || $survey->questions->isEmpty()) {
-            return null;
-        }
-
-        if ($survey->closes_at !== null && now()->gt($survey->closes_at)) {
             return null;
         }
 

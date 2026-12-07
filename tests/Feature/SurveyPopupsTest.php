@@ -46,6 +46,18 @@ class SurveyPopupsTest extends TestCase
             ->assertSee('ما مستوى معرفتك؟');
     }
 
+    public function test_pre_survey_popup_ignores_the_survey_window(): void
+    {
+        $user = $this->beneficiary();
+        [$program, $pre] = $this->programWithSurveys();
+        $pre->update(['opens_at' => now()->subDays(10), 'closes_at' => now()->subDay()]);
+
+        $this->actingAsOtpVerified($user)
+            ->get(route('public.programs.show', $program))
+            ->assertOk()
+            ->assertSee('pre-survey-dialog', false);
+    }
+
     public function test_registration_requires_the_pre_survey_answers(): void
     {
         $user = $this->beneficiary();
