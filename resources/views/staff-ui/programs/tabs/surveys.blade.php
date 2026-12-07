@@ -5,9 +5,9 @@
     $tz = config('app.timezone');
     $when = fn ($at) => $at ? en_digits(ar_date($at->copy()->timezone($tz), 'd MMM y')).' — '.$at->copy()->timezone($tz)->format('H:i') : '—';
     $titles = [
-        'pre' => ['الاستبيان القبلي', 'قبل البرنامج، يقيس مستوى المتدرب في البداية.'],
-        'post' => ['الاستبيان البعدي', 'نفس أسئلة القبلي بعد البرنامج، للمقارنة.'],
-        'satisfaction' => ['استبيان الرضا', 'مجهول: لا يظهر اسم المتدرب مع إجاباته.'],
+        'pre' => ['الاستبيان القبلي', 'يظهر للمستفيد عند طلب التسجيل في البرنامج، ولا يكتمل الطلب دونه.'],
+        'post' => ['الاستبيان البعدي', 'نفس أسئلة القبلي، ويظهر مع استبيان الرضا قبل تحميل الشهادة.'],
+        'satisfaction' => ['استبيان الرضا', 'يظهر مع البعدي قبل تحميل الشهادة. مجهول: لا يظهر اسم المتدرب مع إجاباته.'],
     ];
     $tabUrl = route('staff-ui.programs.tab', [$program, 'surveys']);
 @endphp
@@ -40,10 +40,7 @@
                     <h2>تعديل {{ $titles[$editingSurvey->type->value][0] }}</h2>
                 </div>
             </div>
-            <div class="sui-form-grid sui-survey-window">
-                <x-staff-ui.input type="datetime-local" name="opens_at" label="يفتح" :value="old('opens_at', $local($editingSurvey->opens_at))" />
-                <x-staff-ui.input type="datetime-local" name="closes_at" label="يغلق" :value="old('closes_at', $local($editingSurvey->closes_at))" />
-            </div>
+            <p class="sui-program-muted">{{ $titles[$editingSurvey->type->value][1] }}</p>
         </section>
 
         <section class="sui-card">
@@ -182,8 +179,6 @@
         @foreach ($surveys as $survey)
             @php
                 $stats = $surveyStats[$survey->id];
-                $open = $survey->isOpen();
-                $upcoming = ! $open && $survey->opens_at?->isFuture();
                 $rate = $stats['eligible'] > 0 ? min(100, (int) round($stats['responses'] / $stats['eligible'] * 100)) : 0;
                 $report = $surveyReports[$survey->id];
             @endphp
@@ -193,7 +188,7 @@
                         <h2>{{ $titles[$survey->type->value][0] }}</h2>
                         <p>{{ $titles[$survey->type->value][1] }}</p>
                     </div>
-                    <x-staff-ui.status :tone="$open ? 'success' : ($upcoming ? 'warning' : 'muted')">{{ $open ? 'مفتوح' : ($upcoming ? 'لم يُفتح بعد' : 'مغلق') }}</x-staff-ui.status>
+                    <x-staff-ui.status tone="muted">{{ $survey->type === SurveyType::Pre ? 'عند التسجيل' : 'قبل الشهادة' }}</x-staff-ui.status>
                 </header>
 
                 <div class="sui-survey-card__rate">
@@ -205,21 +200,11 @@
                 </div>
 
                 <dl class="sui-survey-card__dates">
-                    <div><dt>يفتح</dt><dd>{{ $when($survey->opens_at) }}</dd></div>
-                    <div><dt>يغلق</dt><dd>{{ $when($survey->closes_at) }}</dd></div>
                     <div><dt>الأسئلة</dt><dd>{{ en_num($survey->questions->count()) }}</dd></div>
                 </dl>
 
                 <div class="sui-survey-card__actions">
-                    <button type="button" class="sui-btn sui-btn--secondary sui-btn--sm" data-copy="{{ $survey->publicUrl() }}" title="{{ $survey->publicUrl() }}">
-                        <i data-lucide="copy" class="sui-icon sui-icon--sm"></i><span>نسخ الرابط</span>
-                    </button>
                     @if ($canUpdate)
-                        <form method="POST" action="{{ route('staff-ui.programs.surveys.window', [$program, $survey]) }}" class="sui-inline-form">
-                            @csrf
-                            <input type="hidden" name="action" value="{{ $open ? 'close' : 'open' }}">
-                            <button type="submit" class="sui-btn sui-btn--secondary sui-btn--sm">{{ $open ? 'إغلاق الآن' : 'فتح الآن' }}</button>
-                        </form>
                         <x-staff-ui.button variant="ghost" size="sm" icon="pencil" :href="$tabUrl.'?edit='.$survey->id">تعديل</x-staff-ui.button>
                     @endif
                     <x-staff-ui.button variant="ghost" size="sm" icon="download" :href="route('staff-ui.programs.surveys.export', [$program, $survey])">Excel</x-staff-ui.button>

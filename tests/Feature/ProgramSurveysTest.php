@@ -53,28 +53,14 @@ class ProgramSurveysTest extends TestCase
         [$program, $survey, $identity] = $this->openPreSurvey();
         $user = $this->beneficiary($identity, 'طيبة', 'سمير', 'عبدالمنعم', 'قاضي');
         $this->register($program, $user, RegistrationStatus::Approved);
+        $service = app(ProgramSurveyService::class);
 
-        $this->post(route('public.surveys.identify', $survey->public_token), [
-            'national_id' => $identity,
-            'turnstile_token' => 'test-turnstile',
-        ])->assertRedirect(route('public.surveys.show', $survey->public_token));
-
-        $this->get(route('public.surveys.show', $survey->public_token))
-            ->assertOk()
-            ->assertSee('طي ... ... قاضي')
-            ->assertSee('text-right', false)
-            ->assertSee('dir="rtl"', false)
-            ->assertDontSee('طيبة')
-            ->assertDontSee('سمير')
-            ->assertDontSee('عبدالمنعم');
-
-        $this->post(route('public.surveys.confirm', $survey->public_token), ['choice' => 'yes'])
-            ->assertRedirect(route('public.surveys.show', $survey->public_token));
+        $match = $service->identify($survey, $identity, '127.0.0.1');
+        $this->assertSame('match', $match['status']);
+        $this->assertSame('طي ... ... قاضي', $match['short_name']);
 
         $question = $survey->questions()->firstOrFail();
-        $this->post(route('public.surveys.submit', $survey->public_token), [
-            'answers' => [$question->id => 4],
-        ])->assertOk()->assertSee(ProgramSurveyService::THANKS_MESSAGE);
+        $service->submit($survey, (int) $match['registration_id'], [$question->id => 4]);
 
         $this->assertDatabaseCount('survey_responses', 1);
         $response = SurveyResponse::query()->firstOrFail();
@@ -89,13 +75,8 @@ class ProgramSurveysTest extends TestCase
             (string) $answer->id,
         );
         $this->assertNotNull(DB::table('survey_answers')->where('id', $answer->id)->value('created_at'));
-        $this->get(route('public.surveys.show', $survey->public_token))
-            ->assertSessionMissing('survey_registration.'.$survey->public_token);
 
-        $this->post(route('public.surveys.identify', $survey->public_token), [
-            'national_id' => $identity,
-            'turnstile_token' => 'test-turnstile',
-        ])->assertOk()->assertSee(ProgramSurveyService::ALREADY_MESSAGE);
+        $this->assertSame('completed', $service->identify($survey, $identity, '127.0.0.1')['status']);
         $this->assertDatabaseCount('survey_responses', 1);
     }
 
@@ -107,17 +88,9 @@ class ProgramSurveysTest extends TestCase
         $this->register($other, $user, RegistrationStatus::Approved);
         $unknown = $this->generateValidIdentityForType(IdentityType::NationalId);
 
-        $otherResponse = $this->post(route('public.surveys.identify', $survey->public_token), [
-            'national_id' => $identity,
-            'turnstile_token' => 'test-turnstile',
-        ]);
-        $unknownResponse = $this->post(route('public.surveys.identify', $survey->public_token), [
-            'national_id' => $unknown,
-            'turnstile_token' => 'test-turnstile',
-        ]);
-
-        $otherResponse->assertSessionHasErrors(['national_id' => ProgramSurveyService::NOT_FOUND_MESSAGE]);
-        $unknownResponse->assertSessionHasErrors(['national_id' => ProgramSurveyService::NOT_FOUND_MESSAGE]);
+        $service = app(ProgramSurveyService::class);
+        $this->assertSame('missing', $service->identify($survey, $identity, '127.0.0.1')['status']);
+        $this->assertSame('missing', $service->identify($survey, $unknown, '127.0.0.1')['status']);
 
         $stored = DB::table('survey_access_attempts')->pluck('national_id_hash');
         $this->assertCount(2, $stored);
@@ -136,14 +109,9 @@ class ProgramSurveysTest extends TestCase
         $this->assertStringNotContainsString($identity, json_encode(DB::table('survey_access_attempts')->get(), JSON_UNESCAPED_UNICODE));
     }
 
-    public function test_a_closed_survey_accepts_no_input(): void
+    public function test_old_shared_survey_links_show_a_not_available_page(): void
     {
-        [$program, $survey] = $this->openPreSurvey();
-        unset($program);
-        $survey->update([
-            'opens_at' => now()->addDay(),
-            'closes_at' => now()->addDays(2),
-        ]);
+        [, $survey] = $this->openPreSurvey();
 
         $this->get(route('public.surveys.show', $survey->public_token))
             ->assertOk()
@@ -155,6 +123,9 @@ class ProgramSurveysTest extends TestCase
             'turnstile_token' => 'test-turnstile',
         ])->assertOk()->assertSee(ProgramSurveyService::UNAVAILABLE_MESSAGE);
 
+        $this->post(route('public.surveys.submit', $survey->public_token), ['answers' => []])
+            ->assertOk()->assertSee(ProgramSurveyService::UNAVAILABLE_MESSAGE);
+
         $this->assertDatabaseCount('survey_access_attempts', 0);
         $this->assertDatabaseCount('survey_responses', 0);
     }
@@ -162,16 +133,10 @@ class ProgramSurveysTest extends TestCase
     public function test_the_identity_step_accepts_repeated_attempts(): void
     {
         [, $survey] = $this->openPreSurvey();
-        $this->withServerVariables(['REMOTE_ADDR' => '10.8.8.8']);
+        $service = app(ProgramSurveyService::class);
 
         for ($attempt = 0; $attempt < 11; $attempt++) {
-            $this->from(route('public.surveys.show', $survey->public_token))
-                ->post(route('public.surveys.identify', $survey->public_token), [
-                    'national_id' => sprintf('%010d', 2000000000 + $attempt),
-                    'turnstile_token' => 'test-turnstile',
-                ])
-                ->assertRedirect()
-                ->assertSessionHasErrors(['national_id' => ProgramSurveyService::NOT_FOUND_MESSAGE]);
+            $this->assertSame('missing', $service->identify($survey, sprintf('%010d', 2000000000 + $attempt), '10.8.8.8')['status']);
         }
 
         $this->assertDatabaseCount('survey_access_attempts', 11);
@@ -241,8 +206,6 @@ class ProgramSurveysTest extends TestCase
             'program_survey_id' => $satisfaction->id,
             'registration_id' => $registration->id,
         ]);
-        $this->get(route('public.surveys.show', $satisfaction->public_token))
-            ->assertSessionMissing('survey_registration.'.$satisfaction->public_token);
     }
 
     public function test_satisfaction_export_order_does_not_follow_completion_order(): void
@@ -423,20 +386,6 @@ class ProgramSurveysTest extends TestCase
         ]]);
         $this->assertSame(['الأول'], $pre->questions()->orderBy('position')->pluck('prompt')->all());
         $this->assertSame(['الأول'], $post->questions()->orderBy('position')->pluck('prompt')->all());
-
-        $program->allowCoverUpdate = true;
-        $program->update(['image' => 'images/programs/partner-kafaat.svg']);
-
-        $this->withSession(['survey_registration.'.$pre->public_token => 1])
-            ->get(route('public.surveys.show', $pre->public_token))
-            ->assertOk()
-            ->assertSee('أبدًا')
-            ->assertSee('دائمًا')
-            ->assertSee('★')
-            ->assertSee('#fbbb2e', false)
-            ->assertSee('survey-scale', false)
-            ->assertSee('/images/programs/partner-kafaat.svg', false)
-            ->assertSee('من 5');
     }
 
     public function test_editing_questions_copied_from_a_template_does_not_change_the_template(): void
@@ -611,13 +560,9 @@ class ProgramSurveysTest extends TestCase
      */
     private function answer(ProgramSurvey $survey, string $identity, array $answers): void
     {
-        $this->post(route('public.surveys.identify', $survey->public_token), [
-            'national_id' => $identity,
-            'turnstile_token' => 'test-turnstile',
-        ])->assertRedirect();
-        $this->post(route('public.surveys.confirm', $survey->public_token), ['choice' => 'yes'])->assertRedirect();
-        $this->post(route('public.surveys.submit', $survey->public_token), [
-            'answers' => $answers,
-        ])->assertOk();
+        $service = app(ProgramSurveyService::class);
+        $match = $service->identify($survey, $identity, '127.0.0.1');
+        $this->assertSame('match', $match['status']);
+        $service->submit($survey, (int) $match['registration_id'], $answers);
     }
 }

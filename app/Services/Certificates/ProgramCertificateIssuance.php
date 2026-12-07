@@ -125,7 +125,8 @@ final class ProgramCertificateIssuance
                 subjectLine: $subject,
                 buttonLabel: CertificateReadyMail::BUTTON_LABEL,
                 buttonUrl: route('portal.certificates'),
-                attachPdf: true,
+                // No PDF attachment: beneficiaries open the platform, answer the evaluation, then download.
+                attachPdf: false,
             ),
             templateKey: 'certificate.program_ready',
             subject: $subject,

@@ -125,14 +125,6 @@ class ProgramSurveysRelationManager extends RelationManager
                     }),
             ])
             ->actions([
-                Action::make('copyLink')
-                    ->label('نسخ الرابط')
-                    ->modalHeading('رابط الاستبيان')
-                    ->modalSubmitAction(false)
-                    ->modalCancelActionLabel('إغلاق')
-                    ->modalContent(fn (ProgramSurvey $record): HtmlString => new HtmlString(
-                        '<p dir="ltr">'.e($record->publicUrl()).'</p>'
-                    )),
                 Action::make('report')
                     ->label('التقرير')
                     ->modalHeading('تقرير الاستبيان')

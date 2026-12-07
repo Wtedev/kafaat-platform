@@ -65,7 +65,7 @@ if (is_array($acceptance) && ($acceptance['min_age'] !== null || $acceptance['ma
         @endif
 
         @if ($saudiOnly)
-        <x-public.info-sidebar-item dense label="الجنسية" value="سعوديون وسعوديات">
+        <x-public.info-sidebar-item dense label="الجنسية" :value="ProgramAcceptanceConditions::publicNationalityLabel($acceptance)">
             <x-slot:icon>
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="#335483"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2zm9-13.5V9"/></svg>
             </x-slot:icon>

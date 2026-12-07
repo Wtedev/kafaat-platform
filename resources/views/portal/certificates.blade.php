@@ -56,7 +56,21 @@
             </p>
         </div>
 
-        @if ($cert->downloadUrl())
+        @if ($cert->downloadUrl() && isset($pendingSurveys[$cert->getKey()]))
+        <button type="button" data-open-survey-popup="certificate-survey-{{ $cert->getKey() }}" class="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-95" style="background:#335483">
+            تحميل الشهادة
+        </button>
+        <x-surveys.popup
+            :id="'certificate-survey-'.$cert->getKey()"
+            :groups="$pendingSurveys[$cert->getKey()]->map(fn ($survey) => ['survey' => $survey, 'name' => 'surveys['.$survey->getKey().']'])->all()"
+            kicker="تقييم البرنامج"
+            :title="optional($cert->certificateable)->title ?? 'شهادتك'"
+            intro="شهادتك جاهزة! قبل تحميلها، شاركنا رأيك في البرنامج وما أضافه لك."
+            :action="route('portal.certificates.surveys', $cert)"
+            submit-label="إرسال وتحميل الشهادة"
+            :open="(int) $openSurveyFor === (int) $cert->getKey()"
+        />
+        @elseif ($cert->downloadUrl())
         <a href="{{ $cert->downloadUrl() }}" target="_blank" rel="noopener noreferrer" class="mt-auto inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-95" style="background:#335483">
             تحميل الشهادة
         </a>
@@ -73,6 +87,14 @@
     </div>
     @endforeach
 </div>
+
+@if (session('certificate_download'))
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    window.location.href = @json(session('certificate_download'));
+});
+</script>
+@endif
 
 @if ($certificates->hasPages())
 <div class="mt-6">

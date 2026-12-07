@@ -72,7 +72,7 @@ class ProgramCertificateIssuanceTest extends TestCase
         $this->assertSame('إصدار الشهادات لـ (11) مستفيد', CertificateBeneficiaryCount::buttonLabel(11));
     }
 
-    public function test_issuing_twice_creates_one_certificate_and_sends_one_attached_email(): void
+    public function test_issuing_twice_creates_one_certificate_and_sends_one_platform_link_email(): void
     {
         Storage::fake('public');
         Notification::fake();
@@ -97,17 +97,16 @@ class ProgramCertificateIssuanceTest extends TestCase
         $this->assertSame(1, InboxNotification::query()->where('type', InboxNotificationType::CertificateIssued)->count());
 
         Notification::assertSentToTimes($beneficiary, CertificateReadyEmail::class, 1);
-        Notification::assertSentTo($beneficiary, CertificateReadyEmail::class, function (CertificateReadyEmail $notification) use ($beneficiary, $program, $certificate): bool {
+        Notification::assertSentTo($beneficiary, CertificateReadyEmail::class, function (CertificateReadyEmail $notification) use ($beneficiary, $program): bool {
             $mail = $notification->toMail($beneficiary);
             $html = view($mail->view, $mail->viewData)->render();
 
             return $mail->subject === CertificateReadyMail::SUBJECT
-                && $notification->attachPdf === true
+                && $notification->attachPdf === false
                 && $notification->buttonLabel === CertificateReadyMail::BUTTON_LABEL
                 && $notification->buttonUrl === route('portal.certificates')
-                && count($mail->attachments) === 1
-                && $mail->attachments[0]['options']['mime'] === 'application/pdf'
-                && str_contains($mail->attachments[0]['file'], $certificate->certificate_number)
+                && $mail->attachments === []
+                && str_contains($html, 'ادخل إلى منصة كفاءات')
                 && str_contains($html, $program->title)
                 && str_contains($html, 'عرض الشهادة')
                 && str_contains($html, 'فريق جمعية كفاءات الأهلية')

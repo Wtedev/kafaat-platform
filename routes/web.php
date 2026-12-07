@@ -24,6 +24,7 @@ use App\Http\Controllers\Portal\PortalAttendanceSessionController;
 use App\Http\Controllers\Portal\PortalCandidatePoolConsentController;
 use App\Http\Controllers\Portal\PortalCandidatePoolSettingsController;
 use App\Http\Controllers\Portal\PortalCertificateController;
+use App\Http\Controllers\Portal\PortalCertificateSurveyController;
 use App\Http\Controllers\Portal\PortalCompetencyController;
 use App\Http\Controllers\Portal\PortalCompetencyEmploymentConsentController;
 use App\Http\Controllers\Portal\PortalCompetencyExportController;
@@ -441,6 +442,9 @@ Route::middleware(['auth', 'otp.verified', 'operational', 'beneficiary', 'privac
         Route::get('/programs/{trainingProgram}/attendance/session', [PortalAttendanceSessionController::class, 'program'])
             ->name('programs.attendance.session');
         Route::get('/certificates', PortalCertificateController::class)->name('certificates');
+        Route::post('/certificates/{certificate}/surveys', PortalCertificateSurveyController::class)
+            ->middleware('throttle:30,1')
+            ->name('certificates.surveys');
 
         Route::get('/support', [PortalSupportController::class, 'index'])->name('support.index');
         Route::get('/support/create', [PortalSupportController::class, 'create'])->name('support.create');
