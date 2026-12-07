@@ -150,6 +150,12 @@ class VolunteerOpportunity extends Model
         return $this->belongsTo(User::class, 'assigned_to');
     }
 
+    /** انتهت الفرصة: مضى تاريخ نهايتها. */
+    public function isEnded(): bool
+    {
+        return $this->end_date !== null && $this->end_date->lt(today());
+    }
+
     /** هل للفرصة رابط تسجيل في المنصة الوطنية للتطوع؟ */
     public function hasExternalUrl(): bool
     {

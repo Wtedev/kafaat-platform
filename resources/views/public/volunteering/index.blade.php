@@ -28,6 +28,9 @@
         />
 
         <div class="p-5">
+        @if ($opp->isEnded())
+        <span class="mb-2 inline-flex items-center rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-500">انتهت الفرصة</span>
+        @endif
         <h3 class="mb-2 font-semibold text-brand transition-colors">{{ $opp->title }}</h3>
         <p class="text-sm line-clamp-3" style="color:#6B7280">{{ $opp->description }}</p>
         <div class="mt-3 flex flex-wrap gap-3 text-xs" style="color:#6B7280">
@@ -55,7 +58,11 @@
         </div>
         </div>
     </a>
-    @if ($opp->hasExternalUrl())
+    @if ($opp->isEnded())
+    <div class="px-5 pb-5">
+        <span class="inline-flex w-full items-center justify-center rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-500">انتهت الفرصة</span>
+    </div>
+    @elseif ($opp->hasExternalUrl())
     <div class="px-5 pb-5">
         <a href="{{ $opp->external_url }}" target="_blank" rel="noopener noreferrer"
            class="inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-95"
