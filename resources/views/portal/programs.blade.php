@@ -132,6 +132,13 @@ $actionMuted = $actionBase.' cursor-default bg-gray-50 text-gray-400 ring-1 ring
                 $isAccepted,
                 $reg->certificate !== null,
             );
+            $certificateProgress = ($program && $isAccepted && $reg->certificate === null)
+                ? app(\App\Services\Certificates\ProgramCertificateProgress::class)->for($reg)
+                : null;
+            if ($certificateProgress !== null) {
+                $certificateCopy = RegistrationEligibilitySupport::criteriaCertificateCopy($certificateProgress, $isAccepted, false);
+            }
+            $surveysBeforeDownload = app(\App\Services\Surveys\ProgramSurveyService::class)->asksSurveysBeforeCertificateDownload($program);
             $surveysByType = ($program?->surveys ?? collect())->keyBy(
                 fn ($survey) => $survey->type instanceof SurveyType ? $survey->type->value : (string) $survey->type,
             );
@@ -242,7 +249,18 @@ $actionMuted = $actionBase.' cursor-default bg-gray-50 text-gray-400 ring-1 ring
                             <ul class="divide-y divide-[#e3eaf2] text-xs" role="list">
                                 <li class="flex items-center justify-between gap-4 px-4 py-3">
                                     <span class="font-medium text-gray-600">الحضور</span>
-                                    @if ($attendanceRounded === null)
+                                    @if (($certificateProgress['total_links'] ?? 0) > 0)
+                                    @php
+                                        $linkAttended = $certificateProgress['attended_links'];
+                                        $linkTotal = $certificateProgress['total_links'];
+                                    @endphp
+                                    <span class="flex items-center gap-2.5">
+                                        <span class="hidden h-1.5 w-24 overflow-hidden rounded-full bg-[#e3eaf2] sm:block" aria-hidden="true">
+                                            <span class="block h-full rounded-full bg-[#1a9399]" style="width: {{ (int) round($linkAttended / $linkTotal * 100) }}%"></span>
+                                        </span>
+                                        <span class="{{ $badgeBase }} {{ $badgeTones[$linkAttended === $linkTotal ? 'success' : 'info'] }}">حضرت {{ $linkAttended }} من {{ $linkTotal }}</span>
+                                    </span>
+                                    @elseif ($attendanceRounded === null)
                                     <span class="{{ $badgeBase }} {{ $badgeTones['neutral'] }}">لم يُرصد بعد</span>
                                     @else
                                     <span class="flex items-center gap-2.5">
@@ -260,8 +278,8 @@ $actionMuted = $actionBase.' cursor-default bg-gray-50 text-gray-400 ring-1 ring
                                         [$surveyText, $surveyTone] = match (true) {
                                             ! $survey => ['لا يوجد', 'neutral'],
                                             $surveyAnswered => ['مكتمل', 'success'],
-                                            $slot['type'] === SurveyType::Pre => ['غير مكتمل', 'warning'],
-                                            default => ['قبل تحميل الشهادة', 'info'],
+                                            $slot['type'] !== SurveyType::Pre && $surveysBeforeDownload => ['قبل تحميل الشهادة', 'info'],
+                                            default => ['غير مكتمل', 'warning'],
                                         };
                                     @endphp
                                     <li class="flex items-center justify-between gap-4 px-4 py-3">
@@ -280,6 +298,16 @@ $actionMuted = $actionBase.' cursor-default bg-gray-50 text-gray-400 ring-1 ring
                                         </span>
                                     </div>
                                     <p class="mt-1.5 text-[11px] leading-5 text-gray-500">{{ $certificateCopy['reason'] }}</p>
+                                    @if (! empty($certificateCopy['items']))
+                                    <ul class="mt-2 space-y-1.5" role="list">
+                                        @foreach ($certificateCopy['items'] as $item)
+                                        <li class="flex items-start gap-2 text-[11px] font-semibold leading-5 {{ $item['tone'] === 'warning' ? 'text-[#9a6a0b]' : 'text-gray-500' }}">
+                                            <span class="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-current" aria-hidden="true"></span>
+                                            <span>{{ $item['text'] }}</span>
+                                        </li>
+                                        @endforeach
+                                    </ul>
+                                    @endif
                                 </li>
                             </ul>
                         </div>

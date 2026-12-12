@@ -43,6 +43,22 @@ final class ProgramSurveyService
 
     public const CERTIFICATE_SURVEYS_REQUIRED_MESSAGE = 'أجب عن أسئلة التقييم أولًا لتتمكن من تحميل شهادتك.';
 
+    /** Programs created from this day on ask the post + satisfaction surveys in a popup before the certificate download. */
+    public const CERTIFICATE_SURVEY_POPUP_SINCE = '2026-12-06';
+
+    public function asksSurveysBeforeCertificateDownload(?TrainingProgram $program): bool
+    {
+        if ($program === null) {
+            return false;
+        }
+
+        if ($program->created_at === null) {
+            return true;
+        }
+
+        return $program->created_at->gte(Carbon::parse(self::CERTIFICATE_SURVEY_POPUP_SINCE, config('app.timezone'))->startOfDay());
+    }
+
     /**
      * Pre survey shown as a popup when a beneficiary requests registration.
      * This is the only way to answer it, so it ignores the open/close window.
