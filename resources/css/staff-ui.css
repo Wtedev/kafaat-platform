@@ -4257,3 +4257,230 @@ a.sui-menu-item {
     font-size: 13px;
     color: var(--sui-text-muted, #5b6472);
 }
+
+/* ---- Rich text editor (email messages) ---- */
+.sui-rte {
+    border: 1px solid var(--sui-border);
+    border-radius: var(--sui-radius-sm);
+    background: var(--sui-surface);
+    overflow: hidden;
+}
+
+.sui-rte:focus-within {
+    border-color: var(--sui-primary);
+    box-shadow: 0 0 0 3px var(--sui-primary-tint);
+}
+
+.sui-field--error .sui-rte {
+    border-color: var(--sui-danger);
+}
+
+.sui-rte__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--sui-border);
+    background: #fafafa;
+}
+
+.sui-rte__toolbar.is-source .sui-rte__group:not(:last-child) {
+    opacity: 0.35;
+    pointer-events: none;
+}
+
+.sui-rte__group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding-inline-end: 6px;
+    border-inline-end: 1px solid #e5e7eb;
+}
+
+.sui-rte__group:last-child {
+    border-inline-end: 0;
+    padding-inline-end: 0;
+}
+
+.sui-rte__btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 30px;
+    height: 30px;
+    padding: 0 6px;
+    border: 0;
+    border-radius: var(--sui-radius-xs);
+    background: transparent;
+    color: var(--sui-text);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.sui-rte__btn svg {
+    width: 16px;
+    height: 16px;
+}
+
+.sui-rte__btn:hover {
+    background: #eef0f3;
+    color: var(--sui-heading);
+}
+
+.sui-rte__btn.is-active {
+    background: var(--sui-primary-tint);
+    color: var(--sui-primary-dark);
+}
+
+.sui-rte__btn--text span {
+    white-space: nowrap;
+}
+
+.sui-rte__color input[type="color"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    border: 0;
+    padding: 0;
+}
+
+.sui-rte__swatch {
+    position: absolute;
+    bottom: 4px;
+    left: 8px;
+    right: 8px;
+    height: 3px;
+    border-radius: 2px;
+}
+
+.sui-rte__select {
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid #e5e7eb;
+    border-radius: var(--sui-radius-xs);
+    background: var(--sui-surface);
+    color: var(--sui-text);
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.sui-rte__editor {
+    min-height: 220px;
+    max-height: 560px;
+    overflow-y: auto;
+    padding: 20px 24px;
+    outline: none;
+    /* Mirrors the email body: centered, 16px, 1.7 line height. */
+    text-align: center;
+    font-size: 15px;
+    line-height: 1.7;
+    color: #52525b;
+}
+
+.sui-rte__editor.is-empty::before {
+    content: attr(data-placeholder);
+    color: var(--sui-text-muted);
+    pointer-events: none;
+    display: block;
+}
+
+.sui-rte__editor.is-empty > p:only-child {
+    display: none;
+}
+
+.sui-rte__editor p,
+.sui-rte__editor div {
+    margin: 0 0 14px;
+}
+
+.sui-rte__editor h2 {
+    margin: 0 0 10px;
+    font-size: 21px;
+    font-weight: 700;
+    color: #335483;
+}
+
+.sui-rte__editor h3 {
+    margin: 0 0 8px;
+    font-size: 17px;
+    font-weight: 700;
+    color: #335483;
+}
+
+.sui-rte__editor ul,
+.sui-rte__editor ol {
+    margin: 0 0 14px;
+    padding: 0 24px 0 0;
+    list-style-position: inside;
+}
+
+.sui-rte__editor ul { list-style-type: disc; }
+.sui-rte__editor ol { list-style-type: decimal; }
+
+.sui-rte__editor li {
+    margin: 0 0 4px;
+}
+
+.sui-rte__editor a {
+    color: #179298;
+    text-decoration: underline;
+}
+
+.sui-rte__editor blockquote {
+    margin: 0 0 14px;
+    padding: 12px 16px;
+    background: #f4f4f5;
+    border-right: 4px solid #179298;
+    border-radius: 4px;
+}
+
+.sui-rte__editor hr {
+    border: 0;
+    border-top: 1px solid #e4e4e7;
+    margin: 18px 0;
+}
+
+.sui-rte__editor strong,
+.sui-rte__editor b {
+    font-weight: 700;
+}
+
+.sui-rte__chip {
+    display: inline-block;
+    margin: 4px 0;
+    padding: 8px 14px;
+    border-radius: 4px;
+    background: #335483;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    user-select: none;
+    cursor: default;
+}
+
+.sui-rte__source {
+    display: block;
+    width: 100%;
+    min-height: 220px;
+    padding: 14px 16px;
+    border: 0;
+    outline: none;
+    resize: vertical;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--sui-text);
+    background: #fcfcfd;
+}
+
+.sui-rte__source[hidden],
+.sui-rte__editor[hidden] {
+    display: none;
+}

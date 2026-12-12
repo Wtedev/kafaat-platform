@@ -51,7 +51,7 @@ HTML;
         }
 
         if (filled($program->approval_message)) {
-            $plain = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $program->approval_message)) ?? '');
+            $plain = EmailRichText::toPlainText($program->approval_message);
 
             if ($plain !== '') {
                 return $plain;
