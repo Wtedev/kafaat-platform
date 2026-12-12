@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Enums\SurveyType;
+
 class RegistrationEligibilitySupport
 {
     public const CERTIFICATE_MIN_AVERAGE = 75.0;
@@ -84,6 +86,71 @@ class RegistrationEligibilitySupport
             'tone' => 'warning',
             'reason' => 'يُشترط لإصدار الشهادة ألا يقل متوسط الحضور والتقييم عن '.self::ltr($minimum.'%').'، ومتوسطك الحالي '.self::ltr($shown.'%').'.',
         ];
+    }
+
+    /**
+     * Certificate copy for programs whose certificate follows saved criteria
+     * (attendance links + surveys) instead of the attendance/score average.
+     *
+     * @param  array{missed_links: list<string>, upcoming_links: list<string>, missing_surveys: list<SurveyType>, attended_links: int, total_links: int}  $progress
+     * @return array{status: string, tone: string, reason: string, items: list<array{text: string, tone: string}>}
+     */
+    public static function criteriaCertificateCopy(array $progress, bool $accepted, bool $issued): array
+    {
+        if ($issued || ! $accepted) {
+            return self::beneficiaryCertificateCopy(null, null, $accepted, $issued) + ['items' => []];
+        }
+
+        $items = [];
+        if ($progress['missed_links'] !== []) {
+            $items[] = ['text' => 'تحضير غير مكتمل: '.self::joinAnd($progress['missed_links']), 'tone' => 'warning'];
+        }
+        if ($progress['missing_surveys'] !== []) {
+            $names = array_map(fn (SurveyType $type): string => self::surveyName($type), $progress['missing_surveys']);
+            $items[] = ['text' => 'استبيان غير مكتمل: '.self::joinAnd($names), 'tone' => 'warning'];
+        }
+        if ($progress['upcoming_links'] !== []) {
+            $items[] = ['text' => 'تحضير قادم: '.self::joinAnd($progress['upcoming_links']), 'tone' => 'neutral'];
+        }
+
+        if ($items === []) {
+            return [
+                'status' => 'مستحقة',
+                'tone' => 'success',
+                'reason' => 'استوفيت متطلبات الشهادة، وستصدر قريبًا.',
+                'items' => [],
+            ];
+        }
+
+        $hasMissing = $progress['missed_links'] !== [] || $progress['missing_surveys'] !== [];
+
+        return [
+            'status' => $hasMissing ? 'غير مكتملة' : 'قيد الاستكمال',
+            'tone' => $hasMissing ? 'warning' : 'info',
+            'reason' => $hasMissing ? 'لإصدار الشهادة يلزم استكمال التالي:' : 'متبقٍ لإصدار الشهادة:',
+            'items' => $items,
+        ];
+    }
+
+    private static function surveyName(SurveyType $type): string
+    {
+        return match ($type) {
+            SurveyType::Pre => 'القبلي',
+            SurveyType::Post => 'البعدي',
+            SurveyType::Satisfaction => 'الرضا',
+        };
+    }
+
+    /** «أ» / «أ وب» / «أ، ب وج» */
+    private static function joinAnd(array $parts): string
+    {
+        $parts = array_values($parts);
+        if (count($parts) <= 1) {
+            return (string) ($parts[0] ?? '');
+        }
+        $last = array_pop($parts);
+
+        return implode('، ', $parts).' و'.$last;
     }
 
     /** Keeps «75%» in reading order inside Arabic sentences. */
