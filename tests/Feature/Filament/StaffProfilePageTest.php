@@ -96,11 +96,15 @@ class StaffProfilePageTest extends TestCase
             ->assertRedirect(route('verification.notice'));
     }
 
-    public function test_active_staff_can_access_profile_page(): void
+    public function test_active_staff_are_sent_to_the_new_profile_page(): void
     {
         $staff = $this->makeStaff(['name' => 'موظف نشط']);
 
         $this->actingAsOtpVerified($staff)
+            ->get(StaffProfilePage::getUrl())
+            ->assertRedirect(route('staff-ui.profile'));
+
+        $this->actingAsOtpVerified($this->makeAdmin())
             ->get(StaffProfilePage::getUrl())
             ->assertOk();
     }
@@ -578,7 +582,7 @@ class StaffProfilePageTest extends TestCase
     {
         Notification::fake();
 
-        $staff = $this->makeStaff(['email' => 'session-keep@example.com']);
+        $staff = $this->makeAdmin(['email' => 'session-keep@example.com']);
         $this->clearEmailRateLimits($staff);
         $code = $this->startEmailChangeAndCaptureCode($staff, 'session-new@example.com');
 
@@ -656,7 +660,7 @@ class StaffProfilePageTest extends TestCase
     {
         $this->useDatabaseSessions();
 
-        $staff = $this->makeStaff();
+        $staff = $this->makeAdmin();
         $oldRemember = $staff->remember_token;
         $sessionCookie = (string) config('session.cookie');
 

@@ -16,7 +16,7 @@ class Dashboard extends BaseDashboard
     use BelongsToStaffUiModule;
 
     /**
-     * Admins see the new shell. Every other staff user keeps the Filament dashboard.
+     * Admins and staff see the new shell; anyone else keeps the Filament dashboard.
      */
     public function __invoke(): Response|View
     {
