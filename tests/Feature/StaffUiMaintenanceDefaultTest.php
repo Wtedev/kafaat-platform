@@ -46,13 +46,12 @@ class StaffUiMaintenanceDefaultTest extends TestCase
                 ->get('/admin')
                 ->assertOk()
                 ->assertDontSee('واجهة الموظفين قيد العمل حالياً')
-                ->assertDontSee('id="dash-todo-title"', false)
-                ->assertSee('PlatformStatsWidget', false)
-                ->assertSee('fi-sidebar', false);
+                ->assertSee('id="dash-todo-title"', false)
+                ->assertDontSee('fi-sidebar', false);
 
             $this->actingAsOtpVerified($staff)
                 ->get(route('staff-ui.users.index'))
-                ->assertForbidden();
+                ->assertOk();
         } finally {
             $this->restoreMaintenanceEnv($previous);
         }

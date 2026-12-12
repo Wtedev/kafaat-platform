@@ -409,7 +409,7 @@ class StaffUiBeneficiaryProfileTest extends TestCase
 
         $this->actingAsOtpVerified($staff)
             ->get(route('staff-ui.users.show', $beneficiary))
-            ->assertForbidden();
+            ->assertServiceUnavailable();
 
         $this->assertNotContains('users', config('staff_ui.ready_modules'));
     }

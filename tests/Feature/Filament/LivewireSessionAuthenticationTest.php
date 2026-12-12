@@ -204,12 +204,13 @@ class LivewireSessionAuthenticationTest extends TestCase
     {
         $staff = User::factory()->create(array_merge([
             'name' => self::ORIGINAL_NAME,
-            'role_type' => 'staff',
+            // Only admins still open the old panel; staff are sent to the new pages.
+            'role_type' => 'admin',
             'is_active' => true,
             'account_status' => AccountStatus::Active,
             'email_verified_at' => now(),
         ], $overrides));
-        $staff->assignRole(RbacCatalog::ROLE_STAFF);
+        $staff->assignRole(RbacCatalog::ROLE_ADMIN);
 
         return $staff->fresh();
     }

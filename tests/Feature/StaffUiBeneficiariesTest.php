@@ -185,8 +185,13 @@ class StaffUiBeneficiariesTest extends TestCase
         $this->actingAsOtpVerified($this->staff(['users.view', 'statistics.view']))
             ->get('/admin')
             ->assertOk()
-            ->assertDontSee(route('staff-ui.users.index'), false)
-            ->assertDontSee('id="dash-todo-title"', false);
+            ->assertSee(route('staff-ui.users.index'), false)
+            ->assertSee('id="dash-todo-title"', false);
+
+        $this->actingAsOtpVerified($this->staff(['statistics.view']))
+            ->get('/admin')
+            ->assertOk()
+            ->assertDontSee(route('staff-ui.users.index'), false);
     }
 
     public function test_pagination_keeps_the_search(): void
@@ -221,7 +226,7 @@ class StaffUiBeneficiariesTest extends TestCase
 
         $this->actingAsOtpVerified($staff)
             ->get(route('staff-ui.users.index'))
-            ->assertForbidden();
+            ->assertServiceUnavailable();
 
         $this->actingAsOtpVerified($admin)
             ->get(route('staff-ui.users.index'))

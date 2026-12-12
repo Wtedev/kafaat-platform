@@ -168,6 +168,39 @@ class StaffUiProgramAttendanceTest extends TestCase
             ->assertDontSee(route('staff-ui.users.show', $missing->user_id));
     }
 
+    public function test_certificates_tab_says_why_a_certificate_was_not_issued(): void
+    {
+        Storage::fake('public');
+        $admin = $this->admin();
+        $program = $this->program();
+        $absent = $this->registration($program, 'غائب');
+        $ready = $this->registration($program, 'مستوفي');
+        $service = app(ProgramAttendanceLinkService::class);
+        $held = $service->create($program, 'اليوم الأول', 15);
+        $held->forceFill(['opens_at' => now()->subDay(), 'closes_at' => now()->subDay()->addMinutes(15)])->save();
+        $service->markManual($held, $ready);
+        $pre = DB::table('program_surveys')->insertGetId(['training_program_id' => $program->id, 'type' => 'pre', 'public_token' => Str::random(40), 'is_anonymous' => false, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('survey_responses')->insert(['id' => (string) Str::uuid(), 'program_survey_id' => $pre, 'registration_id' => $ready->id, 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->actingAsOtpVerified($admin)
+            ->get(route('staff-ui.programs.tab', [$program, 'certificates']))
+            ->assertOk()
+            ->assertSee('لم تصدر بسبب: لم تُصمَّم الشهادة بعد، لم يحضر اليوم الأول، لم يعبّئ الاستبيان القبلي')
+            ->assertSee('لم تصدر بسبب: لم تُصمَّم الشهادة بعد');
+
+        Storage::disk('public')->put('certificates/bg.png', 'png');
+        CertificateTemplate::query()->create(['training_program_id' => $program->id, 'background_path' => 'certificates/bg.png', 'elements' => []]);
+        $service->create($program, 'اليوم الثاني', 15);
+
+        $this->actingAsOtpVerified($admin)
+            ->get(route('staff-ui.programs.tab', [$program, 'certificates']))
+            ->assertSee('لم تصدر بسبب: لم يحضر اليوم الأول، لم يُعقد بعد: اليوم الثاني، لم يعبّئ الاستبيان القبلي')
+            ->assertSee('لم تصدر بسبب: لم يُعقد بعد: اليوم الثاني');
+
+        $table = app(StaffProgramCertificates::class)->exportTable($program, [$absent->id]);
+        $this->assertSame('لم تصدر بسبب: لم يحضر اليوم الأول، لم يُعقد بعد: اليوم الثاني، لم يعبّئ الاستبيان القبلي', $table['rows'][0][array_search('الشهادة', $table['headings'], true)]);
+    }
+
     public function test_certificates_are_issued_for_the_selection_only_with_a_background(): void
     {
         Storage::fake('public');

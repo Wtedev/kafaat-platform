@@ -183,6 +183,7 @@ final class StaffProgramCertificates
         $surveys = $this->surveys($program);
         $answers = $this->surveyAnswers($surveys, $ids);
         $issued = $this->certificates($program);
+        $backgroundReady = $this->backgroundReady($program);
 
         $tz = (string) config('app.timezone');
         $time = static fn (Carbon $at): string => en_digits(ar_date($at->copy()->timezone($tz), 'd MMM y')).' '.$at->copy()->timezone($tz)->format('H:i');
@@ -217,13 +218,80 @@ final class StaffProgramCertificates
                 };
             }
             $certificate = $issued->get($registration->user_id);
-            $row[] = $certificate ? 'مُصدرة' : 'لم تصدر';
+            $row[] = $certificate ? 'مُصدرة' : self::notIssuedText($this->notIssuedReasons(
+                $days,
+                $checkIns[(int) $registration->id] ?? [],
+                $surveys,
+                $answers[(int) $registration->id] ?? [],
+                $backgroundReady,
+            ));
             $row[] = (string) ($certificate?->certificate_number ?? '');
             $row[] = $certificate?->issued_at ? $time(Carbon::parse($certificate->issued_at)) : '';
             $rows[] = $row;
         }
 
         return ['headings' => $headings, 'rows' => $rows];
+    }
+
+    /**
+     * Why a trainee's certificate has not been issued yet, worked out from the data
+     * on the tab: the certificate design, attendance days, and the pre-survey.
+     * Post and satisfaction surveys are answered before downloading an issued
+     * certificate, so they never hold one back. An empty list means the trainee
+     * meets everything and is only waiting for someone to issue it.
+     *
+     * @param  Collection<int, ProgramAttendanceLink>  $days
+     * @param  array<int, Carbon>  $marks  check-ins of this registration, keyed by day id
+     * @param  array<string, ProgramSurvey|null>  $surveys
+     * @param  array<string, Carbon|true>  $answers  this registration's answers, keyed by survey type
+     * @return list<string>
+     */
+    public function notIssuedReasons(Collection $days, array $marks, array $surveys, array $answers, bool $backgroundReady): array
+    {
+        $reasons = [];
+
+        if (! $backgroundReady) {
+            $reasons[] = 'لم تُصمَّم الشهادة بعد';
+        }
+
+        $now = now();
+        $absent = [];
+        $upcoming = [];
+        foreach ($days as $day) {
+            if (isset($marks[(int) $day->id])) {
+                continue;
+            }
+            if ($day->opens_at === null || $day->opens_at->greaterThan($now)) {
+                $upcoming[] = (string) $day->name;
+            } else {
+                $absent[] = (string) $day->name;
+            }
+        }
+
+        if ($absent !== []) {
+            $reasons[] = count($absent) <= 3
+                ? 'لم يحضر '.implode('، ', $absent)
+                : 'لم يحضر '.en_num(count($absent)).' أيام من '.en_num($days->count());
+        }
+
+        if ($upcoming !== []) {
+            $reasons[] = count($upcoming) <= 3
+                ? 'لم يُعقد بعد: '.implode('، ', $upcoming)
+                : 'لم تُعقد '.en_num(count($upcoming)).' أيام بعد';
+        }
+
+        if (($surveys['pre'] ?? null) !== null && ! isset($answers['pre'])) {
+            $reasons[] = 'لم يعبّئ الاستبيان القبلي';
+        }
+
+        return $reasons;
+    }
+
+    public static function notIssuedText(array $reasons): string
+    {
+        return $reasons === []
+            ? 'لم تصدر — مستوفٍ للشروط وبانتظار الإصدار'
+            : 'لم تصدر بسبب: '.implode('، ', $reasons);
     }
 
     public function backgroundReady(TrainingProgram $program): bool
