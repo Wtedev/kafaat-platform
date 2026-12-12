@@ -1,3 +1,5 @@
+import "./staff-ui-rich-text.js";
+
 (function () {
     const root = document.querySelector("[data-sui-shell]");
     if (!root) return;

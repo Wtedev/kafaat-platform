@@ -5,7 +5,7 @@
     if (filled($groupUrl ?? null)) {
         $groupButtonHtml = '<table role="presentation" align="center" cellpadding="0" cellspacing="0" style="margin:8px auto 20px;"><tr><td align="center" bgcolor="#335483" style="border-radius:4px;background-color:#335483;"><a href="'.e($groupUrl).'" target="_blank" rel="noopener" style="display:inline-block;padding:12px 18px;color:#ffffff;text-decoration:none;font-weight:bold;">'.e(\App\Support\ProgramApprovalMail::BUTTON_LABEL).'</a></td></tr></table>';
     }
-    $renderedBody = (string) $bodyHtml;
+    $renderedBody = \App\Support\EmailRichText::toEmailHtml((string) $bodyHtml);
     $buttonPlacedInline = filled($groupButtonHtml) && str_contains($renderedBody, $groupButtonMarker);
     if ($buttonPlacedInline) {
         $renderedBody = str_replace($groupButtonMarker, $groupButtonHtml, $renderedBody);

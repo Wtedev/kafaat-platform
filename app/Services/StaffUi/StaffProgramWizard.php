@@ -14,6 +14,7 @@ use App\Models\TrainingProgram;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\ProgramActivity\ProgramActivityLog;
+use App\Support\EmailRichText;
 use App\Support\ProgramAcceptanceConditions;
 use App\Support\ProgramApprovalMail;
 use App\Support\RichContentSupport;
@@ -491,7 +492,7 @@ final class StaffProgramWizard
             : [];
         $enabled = (bool) ($input['whatsapp_groups_enabled'] ?? false);
         $validator = validator($input, [
-            'approval_message' => ['nullable', 'string', 'max:10000'],
+            'approval_message' => ['nullable', 'string', 'max:30000'],
             'whatsapp_group_male' => ['nullable', 'string', 'max:2048', TrainingProgramExtrasSupport::httpsUrlRule()],
             'whatsapp_group_female' => ['nullable', 'string', 'max:2048', TrainingProgramExtrasSupport::httpsUrlRule()],
         ]);
@@ -515,7 +516,7 @@ final class StaffProgramWizard
             'whatsapp_group_female' => $data['whatsapp_group_female'] ?? null,
         ]);
         $program->fill([
-            'approval_message' => filled($data['approval_message'] ?? null) ? trim((string) $data['approval_message']) : null,
+            'approval_message' => EmailRichText::sanitize($data['approval_message'] ?? null),
             'whatsapp_groups_enabled' => $enabled,
             'whatsapp_group_male' => $applied['whatsapp_group_male'] ?? null,
             'whatsapp_group_female' => $applied['whatsapp_group_female'] ?? null,

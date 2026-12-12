@@ -109,7 +109,7 @@
                 <div><dt>البداية</dt><dd>{{ $program->start_date?->toDateString() ?: '—' }}</dd></div>
                 <div><dt>النهاية</dt><dd>{{ $program->end_date?->toDateString() ?: '—' }}</dd></div>
                 <div><dt>التسجيل</dt><dd>{{ $program->registration_start?->toDateString() ?: '—' }} – {{ $program->registration_end?->toDateString() ?: '—' }}</dd></div>
-                <div><dt>رسالة القبول</dt><dd>{{ filled($program->approval_message) ? trim(strip_tags((string) $program->approval_message)) : 'الرسالة الافتراضية' }}</dd></div>
+                <div><dt>رسالة القبول</dt><dd>{{ filled($program->approval_message) ? \Illuminate\Support\Str::limit(\App\Support\EmailRichText::toPlainText($program->approval_message), 160) : 'الرسالة الافتراضية' }}</dd></div>
                 <div><dt>روابط المجموعات</dt><dd>{{ $groupSummary !== '' ? $groupSummary : '—' }}</dd></div>
                 <div><dt>النشر</dt><dd>{{ $publishIntent ? 'منشور' : 'مسودة' }}</dd></div>
                 <div><dt>الإشعارات</dt><dd>{{ $notifyIntent ? 'مفعّلة' : 'متوقفة' }}</dd></div>
