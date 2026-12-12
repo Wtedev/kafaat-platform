@@ -9,6 +9,8 @@
         : null;
     $canSelect = $certCanIssue && $certBackgroundReady;
     $canPick = $canSelect || $certCanExport;
+    $certService = app(Certs::class);
+    $certCriteria = $certService->criteria($program);
 @endphp
 
 @if ($errors->any())
@@ -125,7 +127,7 @@
                                         </span>
                                     @else
                                         @php
-                                            $reasons = app(Certs::class)->notIssuedReasons($certDays, $marks, $certSurveys, $answers, $certBackgroundReady);
+                                            $reasons = $certService->notIssuedReasons($certDays, $marks, $certSurveys, $answers, $certCriteria);
                                         @endphp
                                         <span class="sui-cert-issued">
                                             @if ($canSelect)

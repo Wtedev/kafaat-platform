@@ -170,7 +170,6 @@ class StaffUiProgramAttendanceTest extends TestCase
 
     public function test_certificates_tab_says_why_a_certificate_was_not_issued(): void
     {
-        Storage::fake('public');
         $admin = $this->admin();
         $program = $this->program();
         $absent = $this->registration($program, 'غائب');
@@ -178,27 +177,31 @@ class StaffUiProgramAttendanceTest extends TestCase
         $service = app(ProgramAttendanceLinkService::class);
         $held = $service->create($program, 'اليوم الأول', 15);
         $held->forceFill(['opens_at' => now()->subDay(), 'closes_at' => now()->subDay()->addMinutes(15)])->save();
+        $later = $service->create($program, 'اليوم الثاني', 15);
         $service->markManual($held, $ready);
         $pre = DB::table('program_surveys')->insertGetId(['training_program_id' => $program->id, 'type' => 'pre', 'public_token' => Str::random(40), 'is_anonymous' => false, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('program_surveys')->insert(['training_program_id' => $program->id, 'type' => 'post', 'public_token' => Str::random(40), 'is_anonymous' => false, 'created_at' => now(), 'updated_at' => now()]);
         DB::table('survey_responses')->insert(['id' => (string) Str::uuid(), 'program_survey_id' => $pre, 'registration_id' => $ready->id, 'created_at' => now(), 'updated_at' => now()]);
 
+        // No saved criteria: days already held and the pre-survey count; a day not held yet does not.
         $this->actingAsOtpVerified($admin)
             ->get(route('staff-ui.programs.tab', [$program, 'certificates']))
             ->assertOk()
-            ->assertSee('لم تصدر بسبب: لم تُصمَّم الشهادة بعد، لم يحضر اليوم الأول، لم يعبّئ الاستبيان القبلي')
-            ->assertSee('لم تصدر بسبب: لم تُصمَّم الشهادة بعد');
+            ->assertSee('لم تصدر بسبب: لم يحضر اليوم الأول، لم يعبّئ الاستبيان القبلي')
+            ->assertSee(StaffProgramCertificates::TEAM_NOT_ISSUED)
+            ->assertDontSee('اليوم الثاني، ');
 
-        Storage::disk('public')->put('certificates/bg.png', 'png');
-        CertificateTemplate::query()->create(['training_program_id' => $program->id, 'background_path' => 'certificates/bg.png', 'elements' => []]);
-        $service->create($program, 'اليوم الثاني', 15);
+        // Saved criteria: only the chosen day and surveys count, named.
+        $program->forceFill(['certificate_auto_criteria' => ['attendance_link_ids' => [$later->id], 'survey_types' => ['pre', 'post']]])->save();
+        $later->forceFill(['opens_at' => now()->subHour(), 'closes_at' => now()->subMinutes(30)])->save();
 
         $this->actingAsOtpVerified($admin)
             ->get(route('staff-ui.programs.tab', [$program, 'certificates']))
-            ->assertSee('لم تصدر بسبب: لم يحضر اليوم الأول، لم يُعقد بعد: اليوم الثاني، لم يعبّئ الاستبيان القبلي')
-            ->assertSee('لم تصدر بسبب: لم يُعقد بعد: اليوم الثاني');
+            ->assertSee('لم تصدر بسبب: لم يحضر اليوم الثاني، لم يعبّئ الاستبيان القبلي والاستبيان البعدي')
+            ->assertSee('لم تصدر بسبب: لم يحضر اليوم الثاني، لم يعبّئ الاستبيان البعدي');
 
-        $table = app(StaffProgramCertificates::class)->exportTable($program, [$absent->id]);
-        $this->assertSame('لم تصدر بسبب: لم يحضر اليوم الأول، لم يُعقد بعد: اليوم الثاني، لم يعبّئ الاستبيان القبلي', $table['rows'][0][array_search('الشهادة', $table['headings'], true)]);
+        $table = app(StaffProgramCertificates::class)->exportTable($program->fresh(), [$absent->id]);
+        $this->assertSame('لم تصدر بسبب: لم يحضر اليوم الثاني، لم يعبّئ الاستبيان القبلي والاستبيان البعدي', $table['rows'][0][array_search('الشهادة', $table['headings'], true)]);
     }
 
     public function test_certificates_are_issued_for_the_selection_only_with_a_background(): void
