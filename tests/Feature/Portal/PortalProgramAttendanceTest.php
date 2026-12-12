@@ -70,7 +70,7 @@ class PortalProgramAttendanceTest extends TestCase
             ->assertOk()
             ->assertSee('id="program-attendance-qr-'.$program->id.'"', false)
             ->assertSee('portal-attendance-open', false)
-            ->assertSee('QR الحضور', false)
+            ->assertSee('رمز الحضور', false)
             ->assertDontSee('نبذة عن البرنامج', false);
     }
 
@@ -155,35 +155,34 @@ class PortalProgramAttendanceTest extends TestCase
             ->get(route('portal.programs'))
             ->assertOk()
             ->assertSeeInOrder([
+                $program->title,
+                'مقبول',
                 'تاريخ البرنامج',
                 ar_date($program->fresh()->start_date),
-                'حالة القبول',
-                'مقبول',
                 'مسار الكفاءة',
                 'الكفاءة المهنية',
-                $program->title,
             ], false)
             ->assertSee('aria-label="تفاصيل التسجيل"', false)
-            ->assertSee('حضور المستفيد', false)
+            ->assertSee('الحضور', false)
             ->assertSee('الاستبيان القبلي', false)
             ->assertDontSee(route('public.surveys.show', $pre->public_token), false)
             ->assertDontSee('تعبئة', false)
-            ->assertSee('لم يُستكمل', false)
-            ->assertSee('استبيان الرضا', false)
-            ->assertSee('مكتمل', false)
+            ->assertSee('غير مكتمل', false)
             ->assertSee('الاستبيان البعدي', false)
-            ->assertSee('غير متاح', false)
+            ->assertSee('مكتمل', false)
+            ->assertSee('استبيان الرضا', false)
+            ->assertSee('لا يوجد', false)
             ->assertSee('الشهادة', false)
-            ->assertSee('بانتظار البيانات', false)
-            ->assertSee('يلزم تسجيل الحضور والدرجة', false)
+            ->assertSee('قيد الاحتساب', false)
+            ->assertSee('تُحتسب الأهلية بعد رصد الحضور والتقييم', false)
             ->assertDontSee('نسبة الحضور', false)
             ->assertDontSee('لا شهادة بعد', false)
             ->assertSee($second->title, false);
 
         $this->assertSame(1, substr_count($response->getContent(), 'portal-programs-card'));
 
-        $this->assertSame('غير مؤهل', RegistrationEligibilitySupport::beneficiaryCertificateCopy(40, 50, true, false)['status']);
-        $this->assertSame('مؤهل', RegistrationEligibilitySupport::beneficiaryCertificateCopy(80, 90, true, false)['status']);
+        $this->assertSame('غير مستوفاة', RegistrationEligibilitySupport::beneficiaryCertificateCopy(40, 50, true, false)['status']);
+        $this->assertSame('مستحقة', RegistrationEligibilitySupport::beneficiaryCertificateCopy(80, 90, true, false)['status']);
         $this->assertSame('صادرة', RegistrationEligibilitySupport::beneficiaryCertificateCopy(80, 90, true, true)['status']);
         $this->assertSame('بعد القبول', RegistrationEligibilitySupport::beneficiaryCertificateCopy(null, null, false, false)['status']);
     }

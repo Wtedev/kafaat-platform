@@ -45,14 +45,16 @@ class RegistrationEligibilitySupport
         if ($issued) {
             return [
                 'status' => 'صادرة',
-                'reason' => 'صدرت الشهادة ويمكن تنزيلها.',
+                'tone' => 'success',
+                'reason' => 'شهادتك جاهزة، ويمكنك تحميلها الآن.',
             ];
         }
 
         if (! $accepted) {
             return [
                 'status' => 'بعد القبول',
-                'reason' => 'يُحدد الاستحقاق بعد قبول التسجيل.',
+                'tone' => 'neutral',
+                'reason' => 'تتضح أهلية الشهادة بعد قبول تسجيلك في البرنامج.',
             ];
         }
 
@@ -61,24 +63,33 @@ class RegistrationEligibilitySupport
 
         if ($average === null) {
             return [
-                'status' => 'بانتظار البيانات',
-                'reason' => 'يلزم تسجيل الحضور والدرجة، والحد هو متوسط '.$minimum.' من 100.',
+                'status' => 'قيد الاحتساب',
+                'tone' => 'neutral',
+                'reason' => 'تُحتسب الأهلية بعد رصد الحضور والتقييم، ويُشترط ألا يقل المتوسط عن '.self::ltr($minimum.'%').'.',
             ];
         }
 
-        $shown = self::plainAmount($average);
+        $shown = (string) (int) round($average);
 
         if ($average >= self::CERTIFICATE_MIN_AVERAGE) {
             return [
-                'status' => 'مؤهل',
-                'reason' => 'متوسط الحضور والدرجة '.$shown.' يبلغ الحد المطلوب، والشهادة لم تُصدر بعد.',
+                'status' => 'مستحقة',
+                'tone' => 'success',
+                'reason' => 'استوفيت متطلبات الشهادة بمتوسط '.self::ltr($shown.'%').'، وستصدر قريبًا.',
             ];
         }
 
         return [
-            'status' => 'غير مؤهل',
-            'reason' => 'متوسط الحضور والدرجة '.$shown.' أقل من '.$minimum.'.',
+            'status' => 'غير مستوفاة',
+            'tone' => 'warning',
+            'reason' => 'يُشترط لإصدار الشهادة ألا يقل متوسط الحضور والتقييم عن '.self::ltr($minimum.'%').'، ومتوسطك الحالي '.self::ltr($shown.'%').'.',
         ];
+    }
+
+    /** Keeps «75%» in reading order inside Arabic sentences. */
+    private static function ltr(string $value): string
+    {
+        return "\u{2066}".$value."\u{2069}";
     }
 
     public static function plainAmount(float $value): string
