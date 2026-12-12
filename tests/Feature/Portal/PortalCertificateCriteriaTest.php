@@ -63,6 +63,20 @@ class PortalCertificateCriteriaTest extends TestCase
         $this->assertStringNotContainsString('قيد الاحتساب', $html);
     }
 
+    public function test_before_download_label_only_for_programs_created_after_the_popup(): void
+    {
+        [$user, $registration] = $this->forumWithMissedSecondDay();
+
+        $html = $this->actingAsOtpVerified($user)->get(route('portal.programs'))->assertOk()->getContent();
+        $this->assertSame(2, substr_count($html, 'قبل تحميل الشهادة'));
+
+        $registration->trainingProgram->forceFill(['created_at' => '2026-11-20 10:00:00'])->saveQuietly();
+
+        $html = $this->actingAsOtpVerified($user)->get(route('portal.programs'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('قبل تحميل الشهادة', $html);
+        $this->assertSame(2, substr_count($html, '>غير مكتمل<'));
+    }
+
     public function test_copy_when_everything_is_done_or_only_upcoming_remains(): void
     {
         $done = RegistrationEligibilitySupport::criteriaCertificateCopy(['missed_links' => [], 'upcoming_links' => [], 'missing_surveys' => [], 'attended_links' => 0, 'total_links' => 0], true, false);

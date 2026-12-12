@@ -138,6 +138,7 @@ $actionMuted = $actionBase.' cursor-default bg-gray-50 text-gray-400 ring-1 ring
             if ($certificateProgress !== null) {
                 $certificateCopy = RegistrationEligibilitySupport::criteriaCertificateCopy($certificateProgress, $isAccepted, false);
             }
+            $surveysBeforeDownload = app(\App\Services\Surveys\ProgramSurveyService::class)->asksSurveysBeforeCertificateDownload($program);
             $surveysByType = ($program?->surveys ?? collect())->keyBy(
                 fn ($survey) => $survey->type instanceof SurveyType ? $survey->type->value : (string) $survey->type,
             );
@@ -277,8 +278,8 @@ $actionMuted = $actionBase.' cursor-default bg-gray-50 text-gray-400 ring-1 ring
                                         [$surveyText, $surveyTone] = match (true) {
                                             ! $survey => ['لا يوجد', 'neutral'],
                                             $surveyAnswered => ['مكتمل', 'success'],
-                                            $slot['type'] === SurveyType::Pre => ['غير مكتمل', 'warning'],
-                                            default => ['قبل تحميل الشهادة', 'info'],
+                                            $slot['type'] !== SurveyType::Pre && $surveysBeforeDownload => ['قبل تحميل الشهادة', 'info'],
+                                            default => ['غير مكتمل', 'warning'],
                                         };
                                     @endphp
                                     <li class="flex items-center justify-between gap-4 px-4 py-3">
