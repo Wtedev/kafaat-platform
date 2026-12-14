@@ -10,6 +10,7 @@ use App\Models\ProgramAttendanceMark;
 use App\Models\ProgramRegistration;
 use App\Models\ProgramSurvey;
 use App\Models\TrainingProgram;
+use App\Services\Certificates\ProgramCertificateAutoIssuer;
 use App\Services\Identity\IdentityNumberService;
 use App\Support\ArabicText;
 use Illuminate\Database\Eloquent\Builder;
@@ -183,6 +184,7 @@ final class StaffProgramCertificates
         $surveys = $this->surveys($program);
         $answers = $this->surveyAnswers($surveys, $ids);
         $issued = $this->certificates($program);
+        $criteria = $this->criteria($program);
 
         $tz = (string) config('app.timezone');
         $time = static fn (Carbon $at): string => en_digits(ar_date($at->copy()->timezone($tz), 'd MMM y')).' '.$at->copy()->timezone($tz)->format('H:i');
@@ -217,13 +219,104 @@ final class StaffProgramCertificates
                 };
             }
             $certificate = $issued->get($registration->user_id);
-            $row[] = $certificate ? 'مُصدرة' : 'لم تصدر';
+            $row[] = $certificate ? 'مُصدرة' : self::notIssuedText($this->notIssuedReasons(
+                $days,
+                $checkIns[(int) $registration->id] ?? [],
+                $surveys,
+                $answers[(int) $registration->id] ?? [],
+                $criteria,
+            ));
             $row[] = (string) ($certificate?->certificate_number ?? '');
             $row[] = $certificate?->issued_at ? $time(Carbon::parse($certificate->issued_at)) : '';
             $rows[] = $row;
         }
 
         return ['headings' => $headings, 'rows' => $rows];
+    }
+
+    /** How each survey is named in a "not issued" reason. */
+    public const SURVEY_NAMES = [
+        'pre' => 'الاستبيان القبلي',
+        'post' => 'الاستبيان البعدي',
+        'satisfaction' => 'استبيان الرضا',
+    ];
+
+    /**
+     * The certificate criteria saved in the program's certificates tab (auto
+     * issuing), as [attendance day ids, survey type keys], or null when none are saved.
+     *
+     * @return array{0: list<int>, 1: list<string>}|null
+     */
+    public function criteria(TrainingProgram $program): ?array
+    {
+        [$links, $surveys] = app(ProgramCertificateAutoIssuer::class)->criteria($program);
+
+        if ($links === [] && $surveys === []) {
+            return null;
+        }
+
+        return [$links, array_map(fn (SurveyType $type): string => $type->value, $surveys)];
+    }
+
+    /**
+     * Why a trainee's certificate has not been issued yet, from what the trainee
+     * missed. When the program has saved certificate criteria, only those days and
+     * surveys count. Otherwise every attendance day already held counts, plus the
+     * pre-survey (post and satisfaction surveys are answered before downloading an
+     * issued certificate). Days not held yet and a missing design are on the Kafaat
+     * team's side, not the trainee's: an empty list means the trainee missed nothing
+     * and the team has not issued the certificates yet.
+     *
+     * @param  Collection<int, ProgramAttendanceLink>  $days
+     * @param  array<int, Carbon>  $marks  check-ins of this registration, keyed by day id
+     * @param  array<string, ProgramSurvey|null>  $surveys
+     * @param  array<string, Carbon|true>  $answers  this registration's answers, keyed by survey type
+     * @param  array{0: list<int>, 1: list<string>}|null  $criteria
+     * @return list<string>
+     */
+    public function notIssuedReasons(Collection $days, array $marks, array $surveys, array $answers, ?array $criteria = null): array
+    {
+        $reasons = [];
+        $now = now();
+
+        $absent = $days
+            ->filter(fn (ProgramAttendanceLink $day): bool => ($criteria === null || in_array((int) $day->id, $criteria[0], true))
+                && ! isset($marks[(int) $day->id])
+                && $day->opens_at !== null
+                && $day->opens_at->lessThanOrEqualTo($now))
+            ->map(fn (ProgramAttendanceLink $day): string => (string) $day->name)
+            ->values()
+            ->all();
+
+        if ($absent !== []) {
+            $reasons[] = 'لم يحضر '.implode('، ', $absent);
+        }
+
+        $required = $criteria === null ? ['pre'] : $criteria[1];
+        $missing = [];
+        foreach (array_keys(self::SURVEY_NAMES) as $type) {
+            if (in_array($type, $required, true) && ($surveys[$type] ?? null) !== null && ! isset($answers[$type])) {
+                $missing[] = self::SURVEY_NAMES[$type];
+            }
+        }
+
+        if ($missing !== []) {
+            $reasons[] = 'لم يعبّئ '.implode(' و', $missing);
+        }
+
+        return $reasons;
+    }
+
+    public const TEAM_NOT_ISSUED = 'لم يتم إصدار الشهادات من فريق كفاءات بعد';
+
+    /**
+     * @param  list<string>  $reasons
+     */
+    public static function notIssuedText(array $reasons): string
+    {
+        return $reasons === []
+            ? self::TEAM_NOT_ISSUED
+            : 'لم تصدر بسبب: '.implode('، ', $reasons);
     }
 
     public function backgroundReady(TrainingProgram $program): bool

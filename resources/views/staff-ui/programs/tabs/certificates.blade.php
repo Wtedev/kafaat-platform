@@ -9,6 +9,8 @@
         : null;
     $canSelect = $certCanIssue && $certBackgroundReady;
     $canPick = $canSelect || $certCanExport;
+    $certService = app(Certs::class);
+    $certCriteria = $certService->criteria($program);
 @endphp
 
 @if ($errors->any())
@@ -123,10 +125,16 @@
                                             <x-staff-ui.status tone="success">مُصدرة</x-staff-ui.status>
                                             <small>{{ $issued->certificate_number }} · {{ $time($issued->issued_at) }}</small>
                                         </span>
-                                    @elseif ($canSelect)
-                                        <button type="submit" name="ids[]" value="{{ $row->id }}" class="sui-btn sui-btn--secondary sui-btn--sm" data-cert-one>إصدار</button>
                                     @else
-                                        <span class="sui-cert-none">لم تصدر</span>
+                                        @php
+                                            $reasons = $certService->notIssuedReasons($certDays, $marks, $certSurveys, $answers, $certCriteria);
+                                        @endphp
+                                        <span class="sui-cert-issued">
+                                            @if ($canSelect)
+                                                <button type="submit" name="ids[]" value="{{ $row->id }}" class="sui-btn sui-btn--secondary sui-btn--sm" data-cert-one>إصدار</button>
+                                            @endif
+                                            <small class="sui-cert-reason">{{ Certs::notIssuedText($reasons) }}</small>
+                                        </span>
                                     @endif
                                 </td>
                             </tr>

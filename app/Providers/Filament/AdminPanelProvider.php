@@ -8,6 +8,7 @@ use App\Filament\Widgets\LatestInAppNotificationsWidget;
 use App\Filament\Widgets\PlatformStatsWidget;
 use App\Http\Middleware\EnsureOperationalAccount;
 use App\Http\Middleware\EnsureOtpVerified;
+use App\Http\Middleware\RedirectStaffFromLegacyAdmin;
 use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -150,6 +151,7 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
                 EnsureOtpVerified::class,
+                RedirectStaffFromLegacyAdmin::class,
             ])
             // Livewire component updates hit /livewire/update, not the panel routes, so
             // only middleware marked persistent runs for them. Without this a session
@@ -159,6 +161,7 @@ class AdminPanelProvider extends PanelProvider
                 AuthenticateSession::class,
                 EnsureOperationalAccount::class,
                 EnsureOtpVerified::class,
+                RedirectStaffFromLegacyAdmin::class,
             ])
             ->authGuard('web');
 

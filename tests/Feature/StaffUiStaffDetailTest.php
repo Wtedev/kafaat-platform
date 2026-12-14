@@ -64,11 +64,12 @@ class StaffUiStaffDetailTest extends TestCase
             ->get(route('staff-ui.users.staff.show', $this->beneficiary()))
             ->assertNotFound();
 
+        // Every staff member uses the new pages, ready module or not.
         config(['staff_ui.ready_modules' => []]);
 
         $this->actingAsOtpVerified($viewer)
             ->get(route('staff-ui.users.staff.show', $member))
-            ->assertForbidden();
+            ->assertOk();
 
         $this->actingAsOtpVerified($this->admin())
             ->get(route('staff-ui.users.staff.show', $member))

@@ -524,7 +524,7 @@ class TrainingProgramCreationFlowTest extends TestCase
         $this->actingAs($staff)
             ->withSession(['otp_verified' => true])
             ->get('/admin/training-programs/create')
-            ->assertForbidden();
+            ->assertRedirect(route('staff-ui.programs.index'));
     }
 
     public function test_create_page_works_after_permissions_are_reseeded(): void

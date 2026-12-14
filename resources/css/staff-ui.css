@@ -3215,6 +3215,13 @@ a.sui-menu-item {
     padding-inline: 10px;
 }
 
+.sui-cert-issued small.sui-cert-reason {
+    direction: rtl;
+    max-width: 220px;
+    line-height: 1.5;
+    white-space: normal;
+}
+
 /* Attendance QR scan page (checkers' phones) */
 
 .sui-scan-page {

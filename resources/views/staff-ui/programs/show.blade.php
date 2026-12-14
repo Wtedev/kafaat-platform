@@ -70,7 +70,9 @@
                     <i data-lucide="construction" class="sui-icon"></i>
                     <h2>تبويب «{{ \App\Http\Controllers\StaffUi\StaffProgramPageController::TABS[$tab] }}» قيد البناء</h2>
                     <p>إلى أن يكتمل، يُدار من لوحة الإدارة الحالية.</p>
+                    @if (auth()->user()?->isAdmin())
                     <x-staff-ui.button variant="secondary" size="sm" icon="external-link" :href="$adminUrl">فتح في لوحة الإدارة</x-staff-ui.button>
+                    @endif
                 </section>
         @endswitch
     </div>

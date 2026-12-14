@@ -151,9 +151,9 @@ class StaffAlertsTest extends TestCase
             ->assertSee('1 طلب بانتظار القبول')
             ->assertSee('برنامج اللوحة');
 
-        // Without the new pages the alert opens the program in the admin panel.
+        // Staff use the new pages, so the alert opens the program there.
         $alert = StaffAlert::query()->sole();
-        $this->assertStringContainsString('/admin/training-programs/'.$program->id, app(StaffAlerts::class)->linkFor($alert, $staff));
+        $this->assertStringContainsString('/staff-ui/programs/'.$program->id.'/registrations', app(StaffAlerts::class)->linkFor($alert, $staff));
     }
 
     public function test_read_all_clears_the_badge(): void

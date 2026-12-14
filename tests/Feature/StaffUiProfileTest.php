@@ -89,7 +89,7 @@ class StaffUiProfileTest extends TestCase
 
         $this->actingAsOtpVerified($this->staff())
             ->get(route('staff-ui.profile'))
-            ->assertForbidden();
+            ->assertServiceUnavailable();
 
         $this->actingAsOtpVerified($this->admin())
             ->get(route('staff-ui.profile'))

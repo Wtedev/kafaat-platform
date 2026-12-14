@@ -37,7 +37,7 @@ class StaffUiMaintenanceTest extends TestCase
         ]);
         $staff->assignRole(RbacCatalog::ROLE_STAFF);
 
-        foreach (['/admin', '/admin/users'] as $url) {
+        foreach (['/admin', '/staff-ui/users'] as $url) {
             $this->actingAsOtpVerified($staff)
                 ->get($url)
                 ->assertServiceUnavailable()
@@ -52,11 +52,16 @@ class StaffUiMaintenanceTest extends TestCase
                 ->assertDontSee('البرنامج الحالي');
         }
 
-        foreach (['/staff-ui/demo', '/staff-ui/profile', '/staff-ui/users'] as $url) {
+        foreach (['/staff-ui/demo', '/staff-ui/profile'] as $url) {
             $this->actingAsOtpVerified($staff)
                 ->get($url)
-                ->assertForbidden();
+                ->assertServiceUnavailable();
         }
+
+        // Old panel pages send staff to the new page, which is closed too.
+        $this->actingAsOtpVerified($staff)
+            ->get('/admin/users')
+            ->assertRedirect(route('staff-ui.users.index'));
     }
 
     public function test_super_admin_lands_on_the_new_dashboard(): void
@@ -99,7 +104,7 @@ class StaffUiMaintenanceTest extends TestCase
         $staff->givePermissionTo('users.view');
 
         $this->actingAsOtpVerified($staff)
-            ->get('/admin/users')
+            ->get('/staff-ui/users')
             ->assertOk()
             ->assertDontSee(self::MAINTENANCE_HEADING);
 

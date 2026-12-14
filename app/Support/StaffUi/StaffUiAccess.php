@@ -6,9 +6,12 @@ use App\Models\User;
 
 final class StaffUiAccess
 {
+    /**
+     * Every admin and staff member works in the new staff pages.
+     */
     public static function seesNewUi(?User $user): bool
     {
-        return $user instanceof User && ($user->isAdmin() || $user->hasRole('super_admin'));
+        return $user instanceof User && ($user->isAdminOrStaff() || $user->hasRole('super_admin'));
     }
 
     public static function moduleIsReady(?string $module): bool

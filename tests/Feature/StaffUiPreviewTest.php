@@ -2,11 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Filament\Widgets\PlatformStatsWidget;
 use App\Models\User;
 use App\Services\Rbac\RbacCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
 use Tests\Concerns\ActsAsOtpVerifiedUser;
 use Tests\Concerns\SeedsRbacRoles;
 use Tests\TestCase;
@@ -26,30 +24,45 @@ class StaffUiPreviewTest extends TestCase
         ]);
     }
 
-    public function test_staff_keep_the_filament_dashboard_and_cannot_open_the_new_ui_when_maintenance_is_off(): void
+    public function test_staff_see_the_new_ui_and_the_old_panel_sends_them_there(): void
     {
         config(['staff_ui.maintenance' => false]);
-        $staff = $this->staff(['users.view', 'statistics.view']);
+        $staff = $this->staff(['users.view', 'statistics.view', 'programs.view']);
 
         $this->actingAsOtpVerified($staff)
             ->get('/admin')
             ->assertOk()
-            ->assertSee('PlatformStatsWidget', false)
-            ->assertSee('fi-sidebar', false)
-            ->assertDontSee('id="dash-todo-title"', false)
-            ->assertDontSee(route('staff-ui.profile'), false);
-
-        Livewire::actingAs($staff)
-            ->test(PlatformStatsWidget::class)
-            ->assertSee('إجمالي المستخدمين');
+            ->assertSee('id="dash-todo-title"', false)
+            ->assertDontSee('fi-sidebar', false);
 
         $this->actingAsOtpVerified($staff)
             ->get(route('staff-ui.users.index'))
-            ->assertForbidden();
+            ->assertOk();
 
         $this->actingAsOtpVerified($staff)
             ->get(route('staff-ui.profile'))
-            ->assertForbidden();
+            ->assertOk();
+
+        $this->actingAsOtpVerified($staff)
+            ->get('/admin/training-programs')
+            ->assertRedirect(route('staff-ui.programs.index'));
+
+        $this->actingAsOtpVerified($staff)
+            ->get('/admin/profile')
+            ->assertRedirect(route('staff-ui.profile'));
+
+        $this->actingAsOtpVerified($staff)
+            ->get('/admin/news')
+            ->assertRedirect(route('filament.admin.pages.dashboard'));
+    }
+
+    public function test_admins_keep_the_old_panel(): void
+    {
+        config(['staff_ui.maintenance' => false]);
+
+        $this->actingAsOtpVerified($this->admin())
+            ->get('/admin/news')
+            ->assertOk();
     }
 
     public function test_admin_sees_the_new_dashboard_when_maintenance_is_off(): void
@@ -77,7 +90,7 @@ class StaffUiPreviewTest extends TestCase
 
         $this->actingAsOtpVerified($staff)
             ->get(route('staff-ui.users.index'))
-            ->assertForbidden();
+            ->assertServiceUnavailable();
 
         $this->actingAsOtpVerified($this->admin())
             ->get('/admin')
@@ -85,7 +98,7 @@ class StaffUiPreviewTest extends TestCase
             ->assertSee('id="dash-todo-title"', false);
     }
 
-    public function test_a_ready_module_lets_staff_open_that_new_page_only(): void
+    public function test_staff_are_not_limited_to_ready_modules_any_more(): void
     {
         config([
             'staff_ui.maintenance' => false,
@@ -98,9 +111,8 @@ class StaffUiPreviewTest extends TestCase
             ->assertOk();
 
         $this->actingAsOtpVerified($staff)
-            ->get('/admin')
-            ->assertOk()
-            ->assertDontSee('id="dash-todo-title"', false);
+            ->get(route('staff-ui.profile'))
+            ->assertOk();
     }
 
     /**
