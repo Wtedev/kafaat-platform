@@ -16,6 +16,7 @@ class PublicVolunteerOpportunityController extends Controller
     public function index(): View
     {
         $opportunities = VolunteerOpportunity::published()
+            ->orderByRaw('CASE WHEN end_date IS NOT NULL AND end_date < ? THEN 1 ELSE 0 END', [today()->toDateString()])
             ->latest('published_at')
             ->paginate(12);
 

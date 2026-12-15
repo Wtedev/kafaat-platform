@@ -70,8 +70,8 @@ class StaffUiVolunteeringTest extends TestCase
             'external_url' => 'https://nvg.gov.sa/opportunity/77',
             'capacity' => '25',
             'hours_expected' => '6',
-            'start_date' => '2026-12-01',
-            'end_date' => '2026-12-03',
+            'start_date' => now()->addDay()->toDateString(),
+            'end_date' => now()->addDays(3)->toDateString(),
             'notify_on_publish' => '0',
             'publish' => '1',
             'image' => UploadedFile::fake()->image('cover.jpg', 800, 600),
@@ -84,7 +84,7 @@ class StaffUiVolunteeringTest extends TestCase
         $this->assertNotNull($opportunity->published_at);
         $this->assertSame(25, $opportunity->capacity);
         $this->assertSame('https://nvg.gov.sa/opportunity/77', $opportunity->external_url);
-        $this->assertSame('2026-12-03', $opportunity->end_date->toDateString());
+        $this->assertSame(now()->addDays(3)->toDateString(), $opportunity->end_date->toDateString());
         $this->assertNotSame('', (string) $opportunity->slug);
         $this->assertSame($admin->id, $opportunity->created_by);
         Storage::disk('public')->assertExists($opportunity->image);
@@ -224,6 +224,41 @@ class StaffUiVolunteeringTest extends TestCase
     /**
      * @param  array<string, mixed>  $overrides
      */
+    public function test_ended_opportunity_shows_as_ended_without_registration_link(): void
+    {
+        $ended = $this->opportunity([
+            'title' => 'فرصة منتهية',
+            'external_url' => 'https://nvg.gov.sa/opportunity/ended',
+            'start_date' => now()->subDays(20)->toDateString(),
+            'end_date' => now()->subDay()->toDateString(),
+        ]);
+        $this->opportunity([
+            'title' => 'فرصة قائمة',
+            'external_url' => 'https://nvg.gov.sa/opportunity/open',
+            'published_at' => now()->subDays(30),
+            'end_date' => now()->addWeek()->toDateString(),
+        ]);
+
+        $this->get(route('public.volunteering.index'))
+            ->assertOk()
+            ->assertSeeInOrder(['فرصة قائمة', 'فرصة منتهية'])
+            ->assertSee('انتهت الفرصة')
+            ->assertDontSee('https://nvg.gov.sa/opportunity/ended', false)
+            ->assertSee('https://nvg.gov.sa/opportunity/open', false);
+
+        $this->get(route('public.volunteering.show', $ended->slug))
+            ->assertOk()
+            ->assertSee('انتهت هذه الفرصة')
+            ->assertDontSee('https://nvg.gov.sa/opportunity/ended', false);
+
+        $this->actingAsOtpVerified($this->admin())
+            ->get(route('staff-ui.volunteering.index'))
+            ->assertOk()
+            ->assertSee('منتهية');
+
+        $this->assertTrue($ended->fresh()->isEnded());
+    }
+
     private function opportunity(array $overrides = []): VolunteerOpportunity
     {
         return VolunteerOpportunity::query()->create(array_merge([

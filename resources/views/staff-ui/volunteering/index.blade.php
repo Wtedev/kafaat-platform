@@ -108,6 +108,9 @@
                                 </td>
                                 <td data-label="الحالة">
                                     <x-staff-ui.status :tone="$tones[$status] ?? 'muted'">{{ $statusLabels[$status] ?? $status }}</x-staff-ui.status>
+                                    @if ($status === 'published' && $opportunity->isEnded())
+                                        <x-staff-ui.status tone="muted">منتهية</x-staff-ui.status>
+                                    @endif
                                 </td>
                                 <td data-label="الفترة" class="sui-reg-table__time">
                                     @if ($opportunity->start_date || $opportunity->end_date)

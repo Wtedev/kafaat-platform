@@ -1,6 +1,7 @@
 @php
 // التسجيل في الفرص التطوعية يتم عبر المنصة الوطنية للتطوع.
-$externalUrl = $volunteerOpportunity->hasExternalUrl() ? $volunteerOpportunity->external_url : null;
+$ended = $volunteerOpportunity->isEnded();
+$externalUrl = ! $ended && $volunteerOpportunity->hasExternalUrl() ? $volunteerOpportunity->external_url : null;
 @endphp
 
 @extends('layouts.public')
@@ -23,7 +24,9 @@ $externalUrl = $volunteerOpportunity->hasExternalUrl() ? $volunteerOpportunity->
 
     <x-slot:action>
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            @if ($externalUrl)
+            @if ($ended)
+                <p class="text-sm font-semibold text-gray-500">انتهت هذه الفرصة، ولم يعد التسجيل فيها متاحاً.</p>
+            @elseif ($externalUrl)
                 <p class="text-sm leading-relaxed text-gray-500 sm:max-w-md">يتم التسجيل في هذه الفرصة عبر المنصة الوطنية للعمل التطوعي.</p>
                 <x-public.register-cta-button :href="$externalUrl" target="_blank" rel="noopener noreferrer" class="hidden md:inline-flex">سجّل في الفرصة</x-public.register-cta-button>
             @else
