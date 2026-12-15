@@ -10,6 +10,7 @@ use App\Http\Middleware\EnsureOperationalAccount;
 use App\Http\Middleware\EnsureOtpVerified;
 use App\Http\Middleware\EnsureStaffUiPreview;
 use App\Http\Middleware\RecordErrorPageHit;
+use App\Http\Middleware\RecordStaffOperation;
 use App\Http\Middleware\RedirectToCanonicalHost;
 use App\Http\Middleware\RedirectToHttps;
 use App\Http\Middleware\StaffUiMaintenance;
@@ -55,6 +56,7 @@ return Application::configure(basePath: dirname(__DIR__))
             RedirectToHttps::class,
             RedirectToCanonicalHost::class,
             ApplySecurityHeaders::class,
+            RecordStaffOperation::class,
         ]);
 
         // Global so unmatched routes (404) and Filament stacks still get counted.

@@ -61,6 +61,7 @@ use App\Http\Controllers\StaffAlerts\StaffAlertController;
 use App\Http\Controllers\StaffUi\StaffBeneficiaryController;
 use App\Http\Controllers\StaffUi\StaffDirectoryController;
 use App\Http\Controllers\StaffUi\StaffInboxController;
+use App\Http\Controllers\StaffUi\StaffOperationController;
 use App\Http\Controllers\StaffUi\StaffProfileController;
 use App\Http\Controllers\StaffUi\StaffProgramAttendanceController;
 use App\Http\Controllers\StaffUi\StaffProgramBroadcastController;
@@ -244,6 +245,8 @@ Route::middleware(['auth', 'otp.verified', 'operational', 'staff-ui.preview:'.St
     ->name('staff-ui.')
     ->group(function () {
         Route::get('/demo', StaffUiDemoController::class)->name('demo');
+
+        Route::get('/operations', StaffOperationController::class)->name('operations.index');
 
         Route::get('/profile', [StaffProfileController::class, 'show'])->name('profile');
         Route::post('/profile', [StaffProfileController::class, 'update'])->name('profile.update');

@@ -3,6 +3,7 @@
 use App\Models\TrainingProgram;
 use App\Models\User;
 use App\Models\VolunteerOpportunity;
+use App\Support\StaffOperationsAccess;
 
 return [
 
@@ -72,6 +73,13 @@ return [
             'key' => 'volunteering',
             'ability' => 'viewAny',
             'model' => VolunteerOpportunity::class,
+        ],
+        [
+            'label' => 'سجل العمليات',
+            'icon' => 'scroll-text',
+            'route' => 'staff-ui.operations.index',
+            'key' => 'operations',
+            'visible' => [StaffOperationsAccess::class, 'allows'],
         ],
     ],
 

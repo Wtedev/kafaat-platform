@@ -59,6 +59,7 @@ use App\Services\ProgramActivity\ProgramActivityRecorder;
 use App\Services\Rbac\RbacService;
 use App\Services\Security\SecurityLogService;
 use App\Services\StaffAlerts\StaffAlerts;
+use App\Services\StaffOperations\StaffOperationRecorder;
 use App\Services\Support\SupportUnreadService;
 use App\Services\UserActivityLogger;
 use App\Support\Auth\EmailNormalizer;
@@ -101,6 +102,7 @@ class AppServiceProvider extends ServiceProvider
 
         ProgramActivityRecorder::register();
         ProgramCertificateAutoIssueHooks::register();
+        StaffOperationRecorder::register();
 
         $this->configureAuthUserProvider();
         $this->configureRateLimiting();

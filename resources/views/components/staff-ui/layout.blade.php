@@ -70,6 +70,7 @@
                     @endphp
                     @foreach (config('staff_ui.nav', []) as $item)
                         @continue(isset($item['ability'], $item['model']) && ! auth()->user()?->can($item['ability'], $item['model']))
+                        @continue(isset($item['visible']) && ! call_user_func($item['visible'], auth()->user()))
                         <x-staff-ui.nav-item
                             :icon="$item['icon']"
                             :href="route($item['route'])"
