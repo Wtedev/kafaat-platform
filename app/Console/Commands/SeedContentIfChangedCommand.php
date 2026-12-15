@@ -20,7 +20,6 @@ use Database\Seeders\VolunteerLeadersProgramDescriptionSeeder;
 use Database\Seeders\VolunteerLeadersProgramFemaleCapacitySeeder;
 use Database\Seeders\VolunteerLeadersProgramPresentersSeeder;
 use Database\Seeders\VolunteerLeadersProgramWhatsappSeeder;
-use Database\Seeders\VolunteerOpportunitySeeder;
 use Illuminate\Console\Command;
 
 class SeedContentIfChangedCommand extends Command
@@ -31,6 +30,8 @@ class SeedContentIfChangedCommand extends Command
     protected $description = 'Seed public content only when database/seeders changed since the last run';
 
     /**
+     * Volunteer opportunities are not here: staff add and edit them from the platform.
+     *
      * @var list<class-string>
      */
     private const SEEDERS = [
@@ -38,7 +39,6 @@ class SeedContentIfChangedCommand extends Command
         PrivacyPolicyGenderUpdateSeeder::class,
         GovernanceContentSeeder::class,
         RegulationsSeeder::class,
-        VolunteerOpportunitySeeder::class,
         PartnerSeeder::class,
         MediaPhotoSeeder::class,
         VolunteerLeadersProgramCoverSeeder::class,

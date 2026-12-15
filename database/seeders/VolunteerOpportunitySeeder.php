@@ -7,17 +7,12 @@ use App\Models\User;
 use App\Models\VolunteerOpportunity;
 use Illuminate\Database\Seeder;
 
+/**
+ * Starter content for a new environment. Never deletes or overwrites what staff
+ * manage from the platform, and does not run on deploy.
+ */
 class VolunteerOpportunitySeeder extends Seeder
 {
-    /**
-     * The only volunteer opportunities on the platform. Anything else is deleted
-     * (with its registrations) on deploy. Registration happens on the National
-     * Volunteering Platform via external_url, so no login is needed here.
-     */
-    private const KEPT_SLUGS = [
-        'nvg-26110305329',
-    ];
-
     public function run(): void
     {
         $creator = User::query()->where('email', 'lama@kafaat.org.sa')->first()
@@ -57,7 +52,7 @@ class VolunteerOpportunitySeeder extends Seeder
         ];
 
         foreach ($items as $data) {
-            VolunteerOpportunity::updateOrCreate(
+            VolunteerOpportunity::firstOrCreate(
                 ['slug' => $data['slug']],
                 [
                     'title' => $data['title'],
@@ -73,20 +68,6 @@ class VolunteerOpportunitySeeder extends Seeder
                     'assigned_to' => $assignee?->id,
                 ]
             );
-        }
-
-        // Delete one by one so each model's deleting hook also removes its image.
-        // Registrations are removed by the database (cascadeOnDelete).
-        $removed = 0;
-        VolunteerOpportunity::query()
-            ->whereNotIn('slug', self::KEPT_SLUGS)
-            ->each(function (VolunteerOpportunity $opportunity) use (&$removed): void {
-                $opportunity->delete();
-                $removed++;
-            });
-
-        if ($removed > 0) {
-            $this->command?->info("VolunteerOpportunitySeeder: removed {$removed} old volunteer opportunities.");
         }
     }
 }
