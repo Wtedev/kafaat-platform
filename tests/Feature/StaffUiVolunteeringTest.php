@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Console\Commands\SeedContentIfChangedCommand;
 use App\Enums\OpportunityStatus;
 use App\Models\User;
 use App\Models\VolunteerOpportunity;
 use App\Services\Rbac\RbacCatalog;
+use Database\Seeders\VolunteerOpportunitySeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -257,6 +259,21 @@ class StaffUiVolunteeringTest extends TestCase
             ->assertSee('منتهية');
 
         $this->assertTrue($ended->fresh()->isEnded());
+    }
+
+    public function test_deploy_content_never_removes_or_overwrites_staff_opportunities(): void
+    {
+        $this->admin();
+        $added = $this->opportunity(['title' => 'فرصة أضافها موظف']);
+        $edited = $this->opportunity(['title' => 'عنوان عدّله موظف', 'slug' => 'nvg-26110305329']);
+
+        $this->seed(VolunteerOpportunitySeeder::class);
+
+        $this->assertSame('فرصة أضافها موظف', $added->fresh()?->title);
+        $this->assertSame('عنوان عدّله موظف', $edited->fresh()?->title);
+
+        $deploySeeders = (new \ReflectionClass(SeedContentIfChangedCommand::class))->getConstant('SEEDERS');
+        $this->assertNotContains(VolunteerOpportunitySeeder::class, $deploySeeders);
     }
 
     private function opportunity(array $overrides = []): VolunteerOpportunity
