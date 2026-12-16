@@ -50,12 +50,12 @@
                 </select>
             </div>
 
-            <x-staff-ui.input name="subject" label="العنوان" maxlength="255" :value="old('subject', $editingBroadcast?->subject)" required />
+            <x-staff-ui.input name="subject" label="العنوان" maxlength="255" :value="old('subject', $editingBroadcast?->subject ?? $composePrefill['subject'] ?? null)" required />
 
             <div class="sui-bc-body">
                 <div class="sui-field">
                     <label class="sui-field__label" for="bc-content">نص الرسالة</label>
-                    <textarea id="bc-content" name="content" rows="10" class="sui-control" required data-bc-content>{{ old('content', $editingBroadcast ? \App\Support\RichContentSupport::toEditableText($editingBroadcast->content) : '') }}</textarea>
+                    <textarea id="bc-content" name="content" rows="10" class="sui-control" required data-bc-content>{{ old('content', $editingBroadcast ? \App\Support\RichContentSupport::toEditableText($editingBroadcast->content) : ($composePrefill['content'] ?? '')) }}</textarea>
                     <p class="sui-field__hint">تبدأ الرسالة تلقائياً بـ«مرحباً» واسم المتدرب، ويظهر فيها اسم البرنامج.</p>
                 </div>
                 <div class="sui-bc-preview">

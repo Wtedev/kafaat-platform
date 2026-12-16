@@ -71,7 +71,8 @@ final class SafeLoginReturnUrl
     }
 
     /**
-     * Accept only same-origin public program show URLs (path + query).
+     * Accept only same-origin public program URLs: the program page and its
+     * success story page (path + query).
      * Rejects external hosts, /admin, and unpublished/missing programs.
      */
     public static function sanitize(?string $candidate): ?string
@@ -126,7 +127,7 @@ final class SafeLoginReturnUrl
             return null;
         }
 
-        if (preg_match('#^/programs/([A-Za-z0-9\-_]+)$#', $path, $matches) !== 1) {
+        if (preg_match('#^/programs/([A-Za-z0-9\-_]+)(?:/success-story)?$#', $path, $matches) !== 1) {
             return null;
         }
 

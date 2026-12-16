@@ -46,6 +46,7 @@ use App\Http\Controllers\Public\AttendanceLinkScanController;
 use App\Http\Controllers\Public\CertificateVerificationController;
 use App\Http\Controllers\Public\ExperienceHouseRequestController;
 use App\Http\Controllers\Public\HomeController;
+use App\Http\Controllers\Public\ProgramSuccessStoryController;
 use App\Http\Controllers\Public\PublicAttendanceController;
 use App\Http\Controllers\Public\PublicCompetencyTracksController;
 use App\Http\Controllers\Public\PublicGovernanceController;
@@ -69,6 +70,7 @@ use App\Http\Controllers\StaffUi\StaffProgramController;
 use App\Http\Controllers\StaffUi\StaffProgramLifecycleController;
 use App\Http\Controllers\StaffUi\StaffProgramPageController;
 use App\Http\Controllers\StaffUi\StaffProgramRegistrationController;
+use App\Http\Controllers\StaffUi\StaffProgramStoryController;
 use App\Http\Controllers\StaffUi\StaffProgramSurveyController;
 use App\Http\Controllers\StaffUi\StaffProgramWizardController;
 use App\Http\Controllers\StaffUi\StaffUiDemoController;
@@ -225,6 +227,7 @@ Route::middleware(['auth', 'otp.verified', 'operational', 'staff-ui.preview:'.St
         Route::get('/programs/{program}/surveys/{survey}/export', [StaffProgramSurveyController::class, 'export'])->name('programs.surveys.export');
         Route::post('/programs/{program}/certificates/issue', [StaffProgramCertificateController::class, 'issue'])->name('programs.certificates.issue');
         Route::post('/programs/{program}/certificates/export', [StaffProgramCertificateController::class, 'export'])->name('programs.certificates.export');
+        Route::post('/programs/{program}/stories/{story}/review', [StaffProgramStoryController::class, 'review'])->whereNumber('story')->name('programs.stories.review');
         Route::post('/programs/{program}/attendance', [StaffProgramAttendanceController::class, 'store'])->name('programs.attendance.store');
         Route::post('/programs/{program}/attendance/{link}', [StaffProgramAttendanceController::class, 'update'])->name('programs.attendance.update');
         Route::post('/programs/{program}/attendance/{link}/action', [StaffProgramAttendanceController::class, 'action'])->name('programs.attendance.action');
@@ -395,6 +398,13 @@ Route::prefix('programs')->name('public.programs.')->group(function () {
     Route::get('/{trainingProgram:slug}/registered/{registration}', [PublicTrainingProgramController::class, 'registered'])
         ->middleware('auth')
         ->name('registered');
+    // The link staff send to beneficiaries; visitors see a sign-in prompt, only beneficiaries can write.
+    Route::get('/{trainingProgram:slug}/success-story', [ProgramSuccessStoryController::class, 'show'])
+        ->middleware(['otp.verified', 'operational'])
+        ->name('story');
+    Route::post('/{trainingProgram:slug}/success-story', [ProgramSuccessStoryController::class, 'store'])
+        ->middleware(['auth', 'otp.verified', 'operational', 'throttle:10,1'])
+        ->name('story.store');
 });
 
 Route::prefix('volunteering')->name('public.volunteering.')->group(function () {

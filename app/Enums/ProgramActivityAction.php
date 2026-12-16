@@ -29,6 +29,9 @@ enum ProgramActivityAction: string
     case SurveyUpdated = 'survey_updated';
     case CertificateIssued = 'certificate_issued';
     case BroadcastCreated = 'broadcast_created';
+    case StorySubmitted = 'story_submitted';
+    case StoryPublished = 'story_published';
+    case StoryDeclined = 'story_declined';
 
     public function label(): string
     {
@@ -55,6 +58,9 @@ enum ProgramActivityAction: string
             self::SurveyUpdated => 'تعديل استبيان',
             self::CertificateIssued => 'إصدار شهادة',
             self::BroadcastCreated => 'رسالة جماعية',
+            self::StorySubmitted => 'كتابة قصة نجاح',
+            self::StoryPublished => 'نشر قصة نجاح',
+            self::StoryDeclined => 'عدم اعتماد قصة نجاح',
         };
     }
 
@@ -68,6 +74,7 @@ enum ProgramActivityAction: string
             self::SurveyCompleted, self::SurveysCreated, self::SurveyUpdated => 'surveys',
             self::CertificateIssued => 'certificates',
             self::BroadcastCreated => 'broadcasts',
+            self::StorySubmitted, self::StoryPublished, self::StoryDeclined => 'stories',
         };
     }
 
@@ -82,6 +89,7 @@ enum ProgramActivityAction: string
             'attendance' => 'scan-line',
             'surveys' => 'clipboard-list',
             'certificates' => 'award',
+            'stories' => 'star',
             default => 'send',
         };
     }
@@ -98,6 +106,7 @@ enum ProgramActivityAction: string
             'surveys' => 'الاستبيانات',
             'certificates' => 'الشهادات',
             'broadcasts' => 'الرسائل',
+            'stories' => 'قصص النجاح',
         ];
     }
 
