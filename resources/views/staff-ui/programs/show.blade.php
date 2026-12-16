@@ -59,6 +59,9 @@
             @case ('certificates')
                 @include('staff-ui.programs.tabs.certificates')
                 @break
+            @case ('stories')
+                @include('staff-ui.programs.tabs.stories')
+                @break
             @case ('activity')
                 @include('staff-ui.programs.tabs.activity')
                 @break

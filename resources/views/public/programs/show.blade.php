@@ -206,6 +206,15 @@ $staffPreview = (bool) ($staffPreview ?? false);
             @endif
         </div>
     </x-slot:action>
+
+    @if (($successStories ?? collect())->isNotEmpty())
+    <x-slot:extra>
+        <x-public.program-success-stories
+            :stories="$successStories"
+            :write-url="($canWriteStory ?? false) ? route('public.programs.story', $trainingProgram->slug) : null"
+        />
+    </x-slot:extra>
+    @endif
 </x-public.entity-show-layout>
 
 @endsection

@@ -172,3 +172,48 @@ html:not(.fi) :is(h1, h2, h3, h4)[class*='text-brand-accent'] {
 html:not(.fi) :is(.text-gray-500, .text-gray-600, .text-gray-700, .text-slate-500, .text-slate-600, .text-slate-700) {
     color: var(--brand-body);
 }
+
+/* تقييم البرنامج بالنجوم في صفحة كتابة قصة النجاح */
+.story-stars {
+    position: relative;
+    display: inline-flex;
+    direction: ltr;
+}
+
+.story-stars input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.story-stars label {
+    display: inline-flex;
+    padding: 4px;
+    cursor: pointer;
+}
+
+.story-stars svg {
+    width: 36px;
+    height: 36px;
+    fill: #d5dde6;
+    transition: fill 120ms ease;
+}
+
+.story-stars label:hover svg,
+.story-stars label:hover ~ label svg,
+.story-stars input:checked ~ label svg {
+    fill: var(--brand-accent);
+}
+
+/* While hovering, preview the hovered score instead of the chosen one. */
+.story-stars:hover input:checked ~ label:not(:hover):not(label:hover ~ label) svg {
+    fill: #d5dde6;
+}
+
+.story-stars input:focus-visible + label {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 0;
+    border-radius: 8px;
+}

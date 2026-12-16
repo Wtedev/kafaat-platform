@@ -11,6 +11,7 @@ use App\Models\ProgramRegistration;
 use App\Models\TrainingProgram;
 use App\Services\ProgramAcceptanceConditionEvaluator;
 use App\Services\ProgramRegistrationService;
+use App\Services\Programs\ProgramSuccessStories;
 use App\Services\Surveys\ProgramSurveyService;
 use App\Support\ProgramAcceptanceConditions;
 use App\Support\ProgramRegistrationQuestions;
@@ -23,6 +24,7 @@ class PublicTrainingProgramController extends Controller
         private readonly ProgramRegistrationService $registrationService,
         private readonly ProgramAcceptanceConditionEvaluator $acceptanceEvaluator,
         private readonly ProgramSurveyService $surveys,
+        private readonly ProgramSuccessStories $stories,
     ) {}
 
     public function index()
@@ -77,7 +79,20 @@ class PublicTrainingProgramController extends Controller
             ? $this->surveys->registrationPreSurvey($trainingProgram, auth()->user())
             : null;
 
-        return view('public.programs.show', compact('trainingProgram', 'userRegistration', 'acceptanceEvaluation', 'preSurvey'));
+        $successStories = $this->stories->publicFor($trainingProgram);
+        $canWriteStory = $successStories->isNotEmpty()
+            && auth()->check()
+            && $this->stories->canWrite(auth()->user(), $trainingProgram)
+            && $this->stories->storyOf(auth()->user(), $trainingProgram) === null;
+
+        return view('public.programs.show', compact(
+            'trainingProgram',
+            'userRegistration',
+            'acceptanceEvaluation',
+            'preSurvey',
+            'successStories',
+            'canWriteStory',
+        ));
     }
 
     public function register(Request $request, TrainingProgram $trainingProgram)

@@ -6,6 +6,7 @@ use App\Enums\AttendanceLinkMode;
 use App\Enums\ProgramActivityAction;
 use App\Enums\ProgramStatus;
 use App\Enums\RegistrationStatus;
+use App\Enums\SuccessStoryStatus;
 use App\Enums\SurveyQuestionType;
 use App\Enums\SurveyType;
 use App\Filament\Resources\TrainingProgramResource;
@@ -19,6 +20,7 @@ use App\Models\SurveyTemplate;
 use App\Models\TrainingProgram;
 use App\Models\User;
 use App\Services\Exports\ProgramRegistrationExportAuthorization;
+use App\Services\Programs\ProgramSuccessStories;
 use App\Services\StaffUi\StaffProgramBroadcasts;
 use App\Services\StaffUi\StaffProgramCalendar;
 use App\Services\StaffUi\StaffProgramCertificates;
@@ -46,13 +48,14 @@ class StaffProgramPageController extends Controller
         'attendance' => 'التحضير',
         'surveys' => 'الاستبيانات',
         'certificates' => 'الشهادات',
+        'stories' => 'قصص النجاح',
         'broadcasts' => 'الرسائل',
         'activity' => 'سجل النشاط',
         'settings' => 'الإعدادات',
     ];
 
     /** Tabs that are built in the new UI; the rest still live in the current admin panel. */
-    private const BUILT_TABS = ['about', 'registrations', 'attendance', 'surveys', 'certificates', 'broadcasts', 'activity', 'settings'];
+    private const BUILT_TABS = ['about', 'registrations', 'attendance', 'surveys', 'certificates', 'stories', 'broadcasts', 'activity', 'settings'];
 
     public function __construct(
         private readonly StaffProgramWizard $wizard,
@@ -70,7 +73,7 @@ class StaffProgramPageController extends Controller
             abort_unless($actor->can('update', $program), 403);
         }
 
-        if (in_array($tab, ['registrations', 'attendance', 'surveys', 'certificates', 'broadcasts'], true)) {
+        if (in_array($tab, ['registrations', 'attendance', 'surveys', 'certificates', 'stories', 'broadcasts'], true)) {
             abort_unless($actor->can('viewOperational', $program), 403);
         }
 
@@ -82,6 +85,7 @@ class StaffProgramPageController extends Controller
                 RegistrationStatus::Completed->value,
             ]),
             'prepDays',
+            'successStories as pending_stories_count' => fn ($q) => $q->where('status', SuccessStoryStatus::Pending->value),
         ]);
 
         $data = [
@@ -106,6 +110,7 @@ class StaffProgramPageController extends Controller
             'attendance' => $this->attendanceData($request, $program),
             'certificates' => $this->certificatesData($request, $actor, $program),
             'surveys' => $this->surveysData($request, $actor, $program),
+            'stories' => $this->storiesData($request, $actor, $program),
             'broadcasts' => $this->broadcastsData($request, $actor, $program),
             'settings' => $this->settingsData($actor, $program),
             default => [],
@@ -172,7 +177,7 @@ class StaffProgramPageController extends Controller
     }
 
     /**
-     * @return list<array{id: string, label: string, href: string, active: bool}>
+     * @return list<array{id: string, label: string, href: string, active: bool, built: bool, count?: string}>
      */
     private function tabs(User $actor, TrainingProgram $program, string $current): array
     {
@@ -188,7 +193,9 @@ class StaffProgramPageController extends Controller
                 'href' => route('staff-ui.programs.tab', [$program, $key]),
                 'active' => $key === $current,
                 'built' => in_array($key, self::BUILT_TABS, true),
-            ];
+            ] + ($key === 'stories' && $program->pending_stories_count > 0
+                ? ['count' => en_num($program->pending_stories_count)]
+                : []);
         }
 
         return $tabs;
@@ -284,6 +291,47 @@ class StaffProgramPageController extends Controller
     /**
      * @return array<string, mixed>
      */
+    private function storiesData(Request $request, User $actor, TrainingProgram $program): array
+    {
+        $service = app(ProgramSuccessStories::class);
+        $status = SuccessStoryStatus::tryFrom((string) $request->query('status', ''));
+        $url = route('public.programs.story', $program->slug);
+
+        return [
+            'storyUrl' => $url,
+            'storyShareText' => 'شاركنا قصة نجاحك في «'.$program->title.'»: '.$url,
+            'storyStatus' => $status->value ?? '',
+            'storyCounts' => $service->counts($program),
+            'storyAverage' => $service->averageRating($program),
+            'storyRows' => $program->successStories()
+                ->when($status !== null, fn ($q) => $q->where('status', $status->value))
+                ->with(['user:id,name', 'reviewer:id,name'])
+                ->orderByRaw('case when status = ? then 0 else 1 end', [SuccessStoryStatus::Pending->value])
+                ->latest('submitted_at')
+                ->latest('id')
+                ->paginate(20)
+                ->withQueryString(),
+            'canSendBroadcasts' => $actor->can('create', [ProgramBroadcast::class, $program]),
+        ];
+    }
+
+    /**
+     * A ready message for the broadcasts tab; staff still choose who gets it and press send.
+     *
+     * @return array{subject: string, content: string}
+     */
+    private function storyInvitation(TrainingProgram $program): array
+    {
+        return [
+            'subject' => 'شاركنا قصة نجاحك في '.$program->title,
+            'content' => "يسعدنا أن نعرف ماذا أضاف لك البرنامج.\n\nسجّل دخولك من الرابط التالي، واكتب قصتك وقيّم البرنامج من 5 نجوم:\n"
+                .route('public.programs.story', $program->slug),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
     private function broadcastsData(Request $request, User $actor, TrainingProgram $program): array
     {
         $segments = app(StaffProgramBroadcasts::class);
@@ -299,7 +347,8 @@ class StaffProgramPageController extends Controller
             'canSendBroadcasts' => $canSend,
             'editingBroadcast' => $editing,
             'editingSegment' => $editing ? $segments->keyFor($editing) : null,
-            'composeOpen' => $editing !== null || $request->boolean('compose') || session()->hasOldInput('subject'),
+            'composePrefill' => $request->query('compose') === 'story' ? $this->storyInvitation($program) : null,
+            'composeOpen' => $editing !== null || $request->query('compose') === 'story' || $request->boolean('compose') || session()->hasOldInput('subject'),
         ];
     }
 

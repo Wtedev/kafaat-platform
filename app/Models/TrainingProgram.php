@@ -587,6 +587,11 @@ class TrainingProgram extends Model
         return $this->hasMany(ProgramBroadcast::class);
     }
 
+    public function successStories(): HasMany
+    {
+        return $this->hasMany(ProgramSuccessStory::class);
+    }
+
     public function attendanceCheckers(): HasMany
     {
         return $this->hasMany(ProgramAttendanceChecker::class);
