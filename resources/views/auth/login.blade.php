@@ -4,14 +4,14 @@
 
 <h1 class="text-xl font-bold text-gray-900 text-center mb-6">تسجيل الدخول</h1>
 
-{{-- رسالة نجاح إعادة تعيين كلمة المرور --}}
+{{رسالة نجاح إعادة تعيين كلمة المرور}}
 @if (session('status'))
 <div class="mb-4 rounded-xl {{ config('brand.classes.alert_success') }} px-4 py-3 text-sm">
     {{ session('status') }}
 </div>
 @endif
 
-{{-- رسائل الخطأ --}}
+{{رسائل الخطأ}}
 @if ($errors->any())
 <div class="mb-4 rounded-xl {{ config('brand.classes.alert_danger') }} px-4 py-3 text-sm">
     <ul class="list-disc list-inside space-y-1">
