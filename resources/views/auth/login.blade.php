@@ -1,7 +1,7 @@
 @extends('layouts.auth')
 @section('title', 'تسجيل الدخول')
 @section('content')
-
+ 
 <h1 class="text-xl font-bold text-gray-900 text-center mb-6">تسجيل الدخول</h1>
 
 {{-- رسالة نجاح إعادة تعيين كلمة المرور --}}
