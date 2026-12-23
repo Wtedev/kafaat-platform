@@ -1,7 +1,7 @@
 @extends('layouts.auth')
 @section('title', 'تسجيل الدخول')
 @section('content')
-
+ 
 <h1 class="text-xl font-bold text-gray-900 text-center mb-6">تسجيل الدخول</h1>
 
 {{-- رسالة نجاح إعادة تعيين كلمة المرور --}}
@@ -35,9 +35,13 @@
         </div>
 
         <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">كلمة المرور</label>
-            <input type="password" name="password" required
-                   class="w-full rounded-xl border border-gray-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand/25" />
+            <label for="password" class="block text-sm font-medium text-gray-700 mb-1">كلمة المرور</label>
+            <div class="relative">
+                <input type="password" name="password" id="password" required
+                       class="w-full rounded-xl border border-gray-300 px-4 py-2.5 pl-16 text-sm focus:outline-none focus:ring-2 focus:ring-brand/25" />
+                <button type="button" id="togglePassword"
+                        class="absolute inset-y-0 left-3 text-sm font-medium text-brand">إظهار</button>
+            </div>
         </div>
 
         <div class="flex items-center justify-between">
@@ -66,5 +70,14 @@
 <p class="mt-4 text-center text-xs text-gray-400">
     <a href="{{ route('public.privacy') }}" class="hover:text-brand hover:underline">سياسة الخصوصية</a>
 </p>
+
+<script>
+    document.getElementById('togglePassword').addEventListener('click', function () {
+        var input = document.getElementById('password');
+        var hidden = input.type === 'password';
+        input.type = hidden ? 'text' : 'password';
+        this.textContent = hidden ? 'إخفاء' : 'إظهار';
+    });
+</script>
 
 @endsection
