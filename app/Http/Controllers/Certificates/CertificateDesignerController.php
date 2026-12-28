@@ -47,13 +47,13 @@ class CertificateDesignerController extends Controller
                 'elements' => $elements,
                 'official' => [
                     'active' => CertificateDefaultDesign::usesOfficialBackground($template),
-                    'backgroundUrl' => CertificateDefaultDesign::backgroundUrl(null),
-                    'elements' => CertificateDefaultDesign::elements(),
+                    'backgroundUrl' => CertificateDefaultDesign::backgroundUrl(null, $program),
+                    'elements' => CertificateDefaultDesign::elements($program),
                     'optionalElements' => CertificateDefaultDesign::optionalElements(),
                     // Without the hours, which the designer adds itself as staff type them.
                     'presets' => CertificateDefaultDesign::presets($program, null),
                     'defaultPreset' => CertificateDefaultDesign::DEFAULT_PRESET,
-                    'hoursDetail' => CertificateDefaultDesign::HOURS_DETAIL,
+                    'hoursDetails' => CertificateDefaultDesign::HOURS_DETAILS,
                 ],
                 'tokens' => CertificateFieldValues::tokens(),
                 'logoStoreUrl' => route('certificate-designer.logo', $program),
@@ -64,13 +64,14 @@ class CertificateDesignerController extends Controller
                     'start_date' => $program->start_date?->toDateString(),
                     'end_date' => $program->end_date?->toDateString(),
                 ],
-                'backgroundUrlImage' => CertificateDefaultDesign::backgroundUrl($template),
+                'backgroundUrlImage' => CertificateDefaultDesign::backgroundUrl($template, $program),
                 'fields' => array_map(
                     fn (CertificateFieldKey $field): array => [
                         'key' => $field->value,
                         'label' => $field->label(),
                         'qr' => $field->isQr(),
                         'editable' => $field->isEditableText(),
+                        'programName' => $field->printsProgramName(),
                         'lines' => $field->maxLines(),
                         'lineHeight' => $field->lineHeight(),
                     ],

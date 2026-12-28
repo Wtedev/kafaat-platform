@@ -107,7 +107,7 @@ class CertificatePdfService
             throw new RuntimeException('The certificate background file is missing.');
         }
 
-        return $this->renderDesign($template, CertificateFieldValues::forPreview($program));
+        return $this->renderDesign($template, $program, CertificateFieldValues::forPreview($program));
     }
 
     private function render(Certificate $certificate): string
@@ -116,7 +116,7 @@ class CertificatePdfService
         if ($program instanceof TrainingProgram) {
             $template = CertificateDefaultDesign::resolve($program);
             if ($template instanceof CertificateTemplate) {
-                return $this->renderDesign($template, CertificateFieldValues::forCertificate($certificate));
+                return $this->renderDesign($template, $program, CertificateFieldValues::forCertificate($certificate));
             }
         }
 
@@ -126,13 +126,13 @@ class CertificatePdfService
     /**
      * @param  array<string, string>  $values
      */
-    private function renderDesign(CertificateTemplate $template, array $values): string
+    private function renderDesign(CertificateTemplate $template, TrainingProgram $program, array $values): string
     {
         $mpdf = $this->newMpdf(true);
         // Image() writes straight into the document buffer until a page is open,
         // which shifts the cross-reference table and makes the PDF unreadable.
         $mpdf->AddPage();
-        $source = CertificateDefaultDesign::backgroundFile($template);
+        $source = CertificateDefaultDesign::backgroundFile($template, $program);
         $background = $this->jpegForPdf($source);
         try {
             $mpdf->Image($background, 0, 0, self::PAGE_WIDTH_MM, self::PAGE_HEIGHT_MM, '', '', true, false);
@@ -212,16 +212,16 @@ class CertificatePdfService
         $lineHeight = $field->lineHeight();
         $html = fn (float $points): string => '<div style="width: '.$width.'mm; font-family: '.$font.'; font-weight: '.$weight.'; font-size: '.$points.'pt; color: '.$color.'; text-align: '.$align.'; direction: rtl; line-height: '.$lineHeight.';">'.$safe.'</div>';
 
-        // Same model as the designer canvas: the text block is centered on (x, y). Text that
-        // may wrap keeps its size up to the field's line limit, then shrinks.
-        $boxHeight = ($size * 25.4 / 72) * $lineHeight;
-        if ($field->maxLines() > 1) {
-            $limit = $boxHeight * $field->maxLines() + 0.5;
+        // Same model as the designer canvas: the text block is centered on (x, y). Text keeps
+        // its size up to the field's line limit, then shrinks until it fits. The slack covers
+        // font metrics slightly taller than the line height: without it mPDF scales the whole
+        // block down and moves centered text off its axis.
+        $slack = 1.5;
+        $limit = ($size * 25.4 / 72) * $lineHeight * $field->maxLines() + $slack;
+        $boxHeight = $mpdf->_getHtmlHeight($html($size));
+        while ($boxHeight > $limit && $size > 8) {
+            $size = max(8, $size - 0.5);
             $boxHeight = $mpdf->_getHtmlHeight($html($size));
-            while ($boxHeight > $limit && $size > 8) {
-                $size = max(8, $size - 0.5);
-                $boxHeight = $mpdf->_getHtmlHeight($html($size));
-            }
         }
 
         $mpdf->WriteFixedPosHTML(
@@ -229,10 +229,8 @@ class CertificatePdfService
             $centerX - ($width / 2),
             $centerY - ($boxHeight / 2),
             $width,
-            $boxHeight,
-            // 'auto' shrinks the font until the text fits the one-line box, so a long
-            // name stays on one line inside the width set in the designer instead of
-            // wrapping onto the design below it.
+            $boxHeight + $slack,
+            // Only text that is still too long at the smallest size is scaled by mPDF.
             'auto',
         );
     }

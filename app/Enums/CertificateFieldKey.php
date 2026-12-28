@@ -50,6 +50,12 @@ enum CertificateFieldKey: string
         return in_array($this, [self::CertificateType, self::Intro, self::Greeting, self::Body, self::Closing], true);
     }
 
+    /** Fields that print the program's name. The official design always sets it in Shamel. */
+    public function printsProgramName(): bool
+    {
+        return in_array($this, [self::ProgramLogo, self::ProgramTitle], true);
+    }
+
     /** Lines the text may wrap onto before it shrinks to fit. */
     public function maxLines(): int
     {

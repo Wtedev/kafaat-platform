@@ -245,11 +245,23 @@ function boot() {
 
     const hasHours = () => Number(hours.value) > 0;
 
+    // Same rule as CertificateDefaultDesign::hoursForm().
+    const hoursForm = (value) => {
+        if (value === 1) {
+            return 'one';
+        }
+        if (value === 2) {
+            return 'two';
+        }
+
+        return Number.isInteger(value) && value % 100 >= 3 && value % 100 <= 10 ? 'few' : 'many';
+    };
+
     // The same sentence the server prints: the hours appear only once they are typed.
     const presetText = (preset, key) => {
         const text = official.presets[preset]?.texts[key] ?? '';
 
-        return key === 'body' && hasHours() ? text.replace(/\.$/, `${official.hoursDetail}.`) : text;
+        return key === 'body' && hasHours() ? text.replace(/\.$/, `${official.hoursDetails[hoursForm(Number(hours.value))]}.`) : text;
     };
 
     const templateText = (key) => draft[key]?.text ?? presetText(official.defaultPreset, key);
@@ -438,6 +450,8 @@ function boot() {
         }
         if (!field.qr) {
             fontInput.value = element.font;
+            // The official design keeps the program's name in Shamel.
+            fontInput.disabled = Boolean(usesOfficial && fieldByKey(key)?.programName);
             element.weight = syncWeightOptions(element.font, element.weight || 'regular');
             colorInput.value = element.color;
             hexInput.value = element.color;
