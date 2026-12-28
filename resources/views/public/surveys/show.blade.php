@@ -35,6 +35,7 @@
             border: 1px solid #e6edf4;
             border-radius: 1rem;
             background: #fff;
+            min-width: 0;
             padding: 1rem 1rem 0.9rem;
         }
         .survey-question + .survey-question { margin-top: 0.85rem; }
@@ -85,6 +86,13 @@
             outline: 2px solid #335483;
             outline-offset: 2px;
             border-radius: 4px;
+        }
+        .survey-stars { flex-shrink: 0; }
+        @media (max-width: 30rem) {
+            .survey-scale { gap: 0.4rem; }
+            .survey-scale > span { font-size: 0.75rem; }
+            .survey-stars { gap: 0; }
+            .survey-stars label { font-size: 1.75rem; }
         }
         .survey-choice {
             display: flex;
@@ -154,7 +162,7 @@
                             <span>{{ $question->prompt }}</span>
                         </legend>
                         @if ($question->type === \App\Enums\SurveyQuestionType::Scale)
-                            <div class="survey-scale" dir="ltr">
+                            <div class="survey-scale" dir="rtl">
                                 @if (filled($question->scale_min_label))
                                     <span class="text-sm text-gray-600">{{ $question->scale_min_label }}</span>
                                 @endif
@@ -172,7 +180,7 @@
                             <div class="mt-3">
                                 @foreach ($question->options ?? [] as $option)
                                     <label class="survey-choice text-sm">
-                                        <input type="radio" name="answers[{{ $question->id }}]" value="{{ $option }}">
+                                        <input type="radio" name="answers[{{ $question->id }}]" value="{{ $option }}" @checked(old('answers.'.$question->id) === $option)>
                                         {{ $option }}
                                     </label>
                                 @endforeach
@@ -181,13 +189,13 @@
                             <div class="mt-3">
                                 @foreach ($question->options ?? [] as $option)
                                     <label class="survey-choice text-sm">
-                                        <input type="checkbox" name="answers[{{ $question->id }}][]" value="{{ $option }}">
+                                        <input type="checkbox" name="answers[{{ $question->id }}][]" value="{{ $option }}" @checked(in_array($option, (array) old('answers.'.$question->id, []), true))>
                                         {{ $option }}
                                     </label>
                                 @endforeach
                             </div>
                         @else
-                            <textarea name="answers[{{ $question->id }}]" rows="3" class="mt-3 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm"></textarea>
+                            <textarea name="answers[{{ $question->id }}]" rows="3" class="mt-3 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm">{{ old('answers.'.$question->id) }}</textarea>
                         @endif
                     </fieldset>
                 @endforeach

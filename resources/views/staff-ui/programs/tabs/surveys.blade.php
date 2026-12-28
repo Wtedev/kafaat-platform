@@ -203,7 +203,20 @@
                     <div><dt>الأسئلة</dt><dd>{{ en_num($survey->questions->count()) }}</dd></div>
                 </dl>
 
+                <p class="sui-program-muted" style="padding: 0">
+                    @if ($survey->questions->isNotEmpty())
+                        الرابط للمقبولين في البرنامج، ويدخل كل شخص برقم هويته. من يجيب منه لا يُسأل مرة أخرى.
+                    @else
+                        يظهر رابط المشاركة بعد إضافة الأسئلة.
+                    @endif
+                </p>
+
                 <div class="sui-survey-card__actions">
+                    @if ($survey->questions->isNotEmpty())
+                        <button type="button" class="sui-btn sui-btn--secondary sui-btn--sm" data-copy="{{ $survey->publicUrl() }}" title="{{ $survey->publicUrl() }}">
+                            <i data-lucide="copy" class="sui-icon sui-icon--sm"></i><span>نسخ الرابط</span>
+                        </button>
+                    @endif
                     @if ($canUpdate)
                         <x-staff-ui.button variant="ghost" size="sm" icon="pencil" :href="$tabUrl.'?edit='.$survey->id">تعديل</x-staff-ui.button>
                     @endif

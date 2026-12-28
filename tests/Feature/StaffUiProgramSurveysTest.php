@@ -76,7 +76,8 @@ class StaffUiProgramSurveysTest extends TestCase
             ->assertSee('الاستبيان البعدي')
             ->assertSee('استبيان الرضا')
             ->assertSee('يظهر للمستفيد عند طلب التسجيل')
-            ->assertDontSee($post->publicUrl());
+            ->assertSee($post->publicUrl())
+            ->assertSee('نسخ الرابط');
 
         // A second create is refused.
         $this->actingAsOtpVerified($admin)

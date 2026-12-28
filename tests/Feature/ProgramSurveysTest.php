@@ -109,25 +109,71 @@ class ProgramSurveysTest extends TestCase
         $this->assertStringNotContainsString($identity, json_encode(DB::table('survey_access_attempts')->get(), JSON_UNESCAPED_UNICODE));
     }
 
-    public function test_old_shared_survey_links_show_a_not_available_page(): void
+    public function test_a_shared_link_is_answered_with_the_national_id_even_outside_the_window(): void
     {
-        [, $survey] = $this->openPreSurvey();
+        config(['services.turnstile.fake' => true]);
+        [$program, $survey, $identity] = $this->openPreSurvey();
+        $survey->update(['opens_at' => now()->subDays(9), 'closes_at' => now()->subDays(2)]);
+        $registration = $this->register($program, $this->beneficiary($identity, 'طيبة', 'سمير', 'عبدالمنعم', 'قاضي'), RegistrationStatus::Approved);
+        $question = $survey->questions()->firstOrFail();
+        $url = route('public.surveys.show', $survey->public_token);
 
-        $this->get(route('public.surveys.show', $survey->public_token))
-            ->assertOk()
-            ->assertSee(ProgramSurveyService::UNAVAILABLE_MESSAGE)
-            ->assertDontSee('name="national_id"', false);
-
-        $this->post(route('public.surveys.identify', $survey->public_token), [
-            'national_id' => '1000000000',
-            'turnstile_token' => 'test-turnstile',
-        ])->assertOk()->assertSee(ProgramSurveyService::UNAVAILABLE_MESSAGE);
-
-        $this->post(route('public.surveys.submit', $survey->public_token), ['answers' => []])
-            ->assertOk()->assertSee(ProgramSurveyService::UNAVAILABLE_MESSAGE);
-
-        $this->assertDatabaseCount('survey_access_attempts', 0);
+        $this->get($url)->assertOk()->assertSee('name="national_id"', false);
+        // Answers are refused until the visitor is identified.
+        $this->post(route('public.surveys.submit', $survey->public_token), ['answers' => [$question->id => 4]])->assertRedirect($url);
         $this->assertDatabaseCount('survey_responses', 0);
+
+        $this->post(route('public.surveys.identify', $survey->public_token), ['national_id' => $identity, 'turnstile_token' => 'test-turnstile'])->assertRedirect($url);
+        $this->get($url)->assertSee('طي ... ... قاضي')->assertDontSee($identity);
+        $this->post(route('public.surveys.confirm', $survey->public_token), ['choice' => 'yes'])->assertRedirect($url);
+        // One star is on the right, so its label has to come first in a right-to-left row.
+        $this->get($url)->assertSee($question->prompt)->assertSee('<div class="survey-scale" dir="rtl">', false);
+        $this->post(route('public.surveys.submit', $survey->public_token), ['answers' => [$question->id => 4]])
+            ->assertOk()->assertSee(ProgramSurveyService::THANKS_MESSAGE);
+
+        $this->assertSame(1, $survey->responses()->where('registration_id', $registration->id)->count());
+        $this->post(route('public.surveys.identify', $survey->public_token), ['national_id' => $identity, 'turnstile_token' => 'test-turnstile'])
+            ->assertOk()->assertSee(ProgramSurveyService::ALREADY_MESSAGE);
+    }
+
+    public function test_a_shared_link_refuses_people_who_are_not_accepted_in_the_program(): void
+    {
+        config(['services.turnstile.fake' => true]);
+        [$program, $survey, $identity] = $this->openPreSurvey();
+        $this->register($program, $this->beneficiary($identity, 'هدى', 'علي', 'محمد', 'العتيبي'), RegistrationStatus::Pending);
+
+        foreach ([$identity, $this->generateValidIdentityForType(IdentityType::NationalId)] as $number) {
+            $this->post(route('public.surveys.identify', $survey->public_token), ['national_id' => $number, 'turnstile_token' => 'test-turnstile'])
+                ->assertSessionHasErrors(['national_id' => ProgramSurveyService::NOT_FOUND_MESSAGE]);
+        }
+    }
+
+    public function test_a_shared_link_limits_attempts_with_the_same_number(): void
+    {
+        config(['services.turnstile.fake' => true]);
+        [, $survey] = $this->openPreSurvey();
+        $number = $this->generateValidIdentityForType(IdentityType::NationalId);
+
+        for ($attempt = 0; $attempt < 11; $attempt++) {
+            $this->post(route('public.surveys.identify', $survey->public_token), ['national_id' => $number, 'turnstile_token' => 'test-turnstile']);
+        }
+
+        $this->assertDatabaseCount('survey_access_attempts', 10);
+    }
+
+    public function test_a_shared_link_is_not_available_without_questions_or_after_the_program_is_deleted(): void
+    {
+        [$program, $survey] = $this->openPreSurvey();
+        $url = route('public.surveys.show', $survey->public_token);
+
+        $program->delete();
+        $this->get($url)->assertOk()->assertSee(ProgramSurveyService::UNAVAILABLE_MESSAGE);
+
+        $program->restore();
+        $this->get($url)->assertSee('name="national_id"', false);
+
+        $survey->questions()->delete();
+        $this->get($url)->assertSee(ProgramSurveyService::UNAVAILABLE_MESSAGE)->assertDontSee('name="national_id"', false);
     }
 
     public function test_the_identity_step_accepts_repeated_attempts(): void
