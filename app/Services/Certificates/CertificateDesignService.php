@@ -45,24 +45,54 @@ class CertificateDesignService
     /**
      * @param  array<mixed>  $elements
      */
-    public function save(TrainingProgram $program, User $editor, mixed $hours, array $elements): CertificateTemplate
-    {
+    public function save(
+        TrainingProgram $program,
+        User $editor,
+        mixed $hours,
+        array $elements,
+        bool $useOfficialBackground = false,
+    ): CertificateTemplate {
         $template = $this->templateFor($program, $editor);
+        $previous = $template->background_path;
+        $cleanHours = $this->hours($hours);
         $template->fill([
-            'hours' => $this->hours($hours),
-            'elements' => $this->withoutAutomaticDates($program, $this->validatedElements($elements)),
+            'hours' => $cleanHours,
+            'elements' => $this->withoutOfficialTexts(
+                $program,
+                $cleanHours,
+                $this->withoutAutomaticDates($program, $this->validatedElements($elements)),
+            ),
+            'background_path' => $useOfficialBackground || blank($previous) ? CertificateDefaultDesign::BACKGROUND : $previous,
             'updated_by' => $editor->id,
         ]);
         $template->save();
+        $this->deleteReplacedFile($previous, $template->background_path);
 
         return $template->fresh() ?? $template;
     }
 
     /**
+     * Wording left as the official text is not stored, so it keeps following the program.
+     *
+     * @param  array<string, array<string, bool|float|int|string>>  $elements
+     * @return array<string, array<string, bool|float|int|string>>
+     */
+    private function withoutOfficialTexts(TrainingProgram $program, ?string $hours, array $elements): array
+    {
+        foreach (CertificateDefaultDesign::texts($program, $hours) as $key => $official) {
+            if (($elements[$key]['text'] ?? null) === $official) {
+                unset($elements[$key]['text']);
+            }
+        }
+
+        return $elements;
+    }
+
+    /**
      * A date that matches the program is left empty so a later program change still prints.
      *
-     * @param  array<string, array<string, float|int|string>>  $elements
-     * @return array<string, array<string, float|int|string>>
+     * @param  array<string, array<string, bool|float|int|string>>  $elements
+     * @return array<string, array<string, bool|float|int|string>>
      */
     private function withoutAutomaticDates(TrainingProgram $program, array $elements): array
     {
@@ -85,27 +115,7 @@ class CertificateDesignService
 
     public function storeBackground(TrainingProgram $program, User $editor, UploadedFile $file): CertificateTemplate
     {
-        $mime = $this->detectedMime($file);
-        if (! in_array($mime, ['image/png', 'image/jpeg'], true)) {
-            throw ValidationException::withMessages([
-                'background' => 'الملف يجب أن يكون صورة PNG أو JPG.',
-            ]);
-        }
-
-        if ($file->getSize() === false || $file->getSize() > 5 * 1024 * 1024) {
-            throw ValidationException::withMessages([
-                'background' => 'حجم الصورة يجب ألا يتجاوز 5 ميغابايت.',
-            ]);
-        }
-
-        $extension = $mime === 'image/png' ? 'png' : 'jpg';
-        $directory = 'certificate-templates/'.$program->getKey();
-        $stored = $file->storeAs($directory, (string) Str::uuid().'.'.$extension, 'public');
-        if ($stored === false) {
-            throw ValidationException::withMessages([
-                'background' => 'تعذر حفظ صورة الخلفية.',
-            ]);
-        }
+        $stored = $this->storeImage($program, $file, 'background', 5);
 
         $template = $this->templateFor($program, $editor);
         $previous = $template->background_path;
@@ -115,16 +125,72 @@ class CertificateDesignService
         ]);
         $template->save();
 
-        if (is_string($previous) && $previous !== '' && $previous !== $stored) {
-            Storage::disk('public')->delete($previous);
-        }
+        $this->deleteReplacedFile($previous, $stored);
 
         return $template->fresh() ?? $template;
     }
 
+    public function storeLogo(TrainingProgram $program, User $editor, UploadedFile $file): CertificateTemplate
+    {
+        return $this->replaceLogo($program, $editor, $this->storeImage($program, $file, 'logo', 2));
+    }
+
+    public function removeLogo(TrainingProgram $program, User $editor): void
+    {
+        if ($program->certificateTemplate instanceof CertificateTemplate) {
+            $this->replaceLogo($program, $editor, null);
+        }
+    }
+
+    private function replaceLogo(TrainingProgram $program, User $editor, ?string $path): CertificateTemplate
+    {
+        $template = $this->templateFor($program, $editor);
+        $previous = $template->logo_path;
+        $template->fill(['logo_path' => $path, 'updated_by' => $editor->id]);
+        $template->save();
+        $this->deleteReplacedFile($previous, $path);
+
+        return $template;
+    }
+
+    /** The file type is read from the file itself, never from its name. */
+    private function storeImage(TrainingProgram $program, UploadedFile $file, string $input, int $maxMegabytes): string
+    {
+        $mime = $this->detectedMime($file);
+        if (! in_array($mime, ['image/png', 'image/jpeg'], true)) {
+            throw ValidationException::withMessages([
+                $input => 'الملف يجب أن يكون صورة PNG أو JPG.',
+            ]);
+        }
+
+        if ($file->getSize() === false || $file->getSize() > $maxMegabytes * 1024 * 1024) {
+            throw ValidationException::withMessages([
+                $input => 'حجم الصورة يجب ألا يتجاوز '.$maxMegabytes.' ميغابايت.',
+            ]);
+        }
+
+        $extension = $mime === 'image/png' ? 'png' : 'jpg';
+        $directory = 'certificate-templates/'.$program->getKey();
+        $stored = $file->storeAs($directory, (string) Str::uuid().'.'.$extension, 'public');
+        if ($stored === false) {
+            throw ValidationException::withMessages([
+                $input => 'تعذر حفظ الصورة.',
+            ]);
+        }
+
+        return $stored;
+    }
+
+    private function deleteReplacedFile(?string $previous, ?string $current): void
+    {
+        if (filled($previous) && $previous !== $current && $previous !== CertificateDefaultDesign::BACKGROUND) {
+            Storage::disk('public')->delete($previous);
+        }
+    }
+
     /**
      * @param  array<mixed>  $elements
-     * @return array<string, array<string, float|int|string>>
+     * @return array<string, array<string, bool|float|int|string>>
      */
     public function validatedElements(array $elements): array
     {
@@ -210,13 +276,17 @@ class CertificateDesignService
 
     /**
      * @param  array<mixed>  $value
-     * @return array<string, float|int|string>
+     * @return array<string, bool|float|int|string>
      */
     private function validatedText(array $value, string $key): array
     {
         $allowed = ['x', 'y', 'font', 'weight', 'size', 'color', 'align', 'width'];
         if (in_array($key, ['start_date', 'end_date'], true)) {
             $allowed[] = 'value';
+            $allowed[] = 'hidden';
+        }
+        if (CertificateFieldKey::from($key)->isEditableText()) {
+            $allowed[] = 'text';
         }
         $this->rejectUnknown($value, $allowed, $key);
 
@@ -263,6 +333,14 @@ class CertificateDesignService
         if ($date !== null) {
             $clean['value'] = $date;
         }
+        // A date can be changed for the certificate text without printing on its own.
+        if (($value['hidden'] ?? false) === true) {
+            $clean['hidden'] = true;
+        }
+        $text = $this->optionalText($value['text'] ?? null, $key);
+        if ($text !== null) {
+            $clean['text'] = $text;
+        }
 
         return $clean;
     }
@@ -295,6 +373,26 @@ class CertificateDesignService
                 ]);
             }
         }
+    }
+
+    private function optionalText(mixed $value, string $key): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $text = is_string($value) ? trim((string) preg_replace('/\s+/u', ' ', $value)) : '';
+        if ($text === '') {
+            return null;
+        }
+
+        if (mb_strlen($text) > 600) {
+            throw ValidationException::withMessages([
+                'elements.'.$key => 'النص أطول من 600 حرف.',
+            ]);
+        }
+
+        return $text;
     }
 
     private function optionalDate(mixed $value, string $key): ?string

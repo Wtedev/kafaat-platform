@@ -204,7 +204,7 @@ class StaffUiProgramAttendanceTest extends TestCase
         $this->assertSame('لم تصدر بسبب: لم يحضر اليوم الثاني، لم يعبّئ الاستبيان القبلي والاستبيان البعدي', $table['rows'][0][array_search('الشهادة', $table['headings'], true)]);
     }
 
-    public function test_certificates_are_issued_for_the_selection_only_with_a_background(): void
+    public function test_certificates_are_issued_for_the_selection_unless_the_background_file_is_missing(): void
     {
         Storage::fake('public');
         Queue::fake();
@@ -214,10 +214,18 @@ class StaffUiProgramAttendanceTest extends TestCase
         $b = $this->registration($program, 'ب');
         $c = $this->registration($program, 'ج');
 
+        $template = CertificateTemplate::query()->create(['training_program_id' => $program->id, 'background_path' => 'certificates/bg.png', 'elements' => []]);
         $this->actingAsOtpVerified($admin)
             ->post(route('staff-ui.programs.certificates.issue', $program), ['ids' => [$a->id]])
             ->assertSessionHasErrors('certificates');
         Queue::assertNothingPushed();
+
+        // Without any saved design the official Kafaat design prints.
+        $template->delete();
+        $this->actingAsOtpVerified($admin)
+            ->get(route('staff-ui.programs.tab', [$program, 'certificates']))
+            ->assertSee('إصدار للمحدد')
+            ->assertDontSee('ملف خلفية الشهادة مفقود');
 
         Storage::disk('public')->put('certificates/bg.png', 'png');
         CertificateTemplate::query()->create(['training_program_id' => $program->id, 'background_path' => 'certificates/bg.png', 'elements' => []]);

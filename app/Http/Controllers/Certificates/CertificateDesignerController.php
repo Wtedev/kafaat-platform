@@ -7,8 +7,10 @@ use App\Filament\Resources\TrainingProgramResource\RelationManagers\ProgramRegis
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Certificates\SaveCertificateDesignRequest;
 use App\Http\Requests\Certificates\StoreCertificateBackgroundRequest;
+use App\Http\Requests\Certificates\StoreCertificateLogoRequest;
 use App\Models\TrainingProgram;
 use App\Services\CertificatePdfService;
+use App\Services\Certificates\CertificateDefaultDesign;
 use App\Services\Certificates\CertificateDesignService;
 use App\Services\Certificates\CertificateFieldValues;
 use App\Services\Certificates\CertificateQr;
@@ -29,6 +31,7 @@ class CertificateDesignerController extends Controller
         $this->authorizeDesigner($request, $program);
         $program->loadMissing('certificateTemplate');
         $template = $program->certificateTemplate;
+        $elements = CertificateDefaultDesign::resolve($program)?->elements ?? $template?->elements ?? [];
         $samples = CertificateFieldValues::forPreview($program);
 
         return view('certificate-designer.edit', [
@@ -41,18 +44,35 @@ class CertificateDesignerController extends Controller
                 'previewPageUrl' => route('certificate-designer.preview-page', $program),
                 'samples' => $samples,
                 'qrDataUri' => CertificateQr::dataUri($samples[CertificateFieldKey::VerificationQr->value]),
-                'elements' => $template?->elements ?? [],
+                'elements' => $elements,
+                'official' => [
+                    'active' => CertificateDefaultDesign::usesOfficialBackground($template),
+                    'backgroundUrl' => CertificateDefaultDesign::backgroundUrl(null),
+                    'elements' => CertificateDefaultDesign::elements(),
+                    'optionalElements' => CertificateDefaultDesign::optionalElements(),
+                    // Without the hours, which the designer adds itself as staff type them.
+                    'presets' => CertificateDefaultDesign::presets($program, null),
+                    'defaultPreset' => CertificateDefaultDesign::DEFAULT_PRESET,
+                    'hoursDetail' => CertificateDefaultDesign::HOURS_DETAIL,
+                ],
+                'tokens' => CertificateFieldValues::tokens(),
+                'logoStoreUrl' => route('certificate-designer.logo', $program),
+                'logoUrl' => PublicDiskPath::url($template?->logo_path),
+                'logoHeightMm' => CertificatePdfService::LOGO_HEIGHT_MM,
                 'hours' => $template?->hours,
                 'programDates' => [
                     'start_date' => $program->start_date?->toDateString(),
                     'end_date' => $program->end_date?->toDateString(),
                 ],
-                'backgroundUrlImage' => PublicDiskPath::url($template?->background_path),
+                'backgroundUrlImage' => CertificateDefaultDesign::backgroundUrl($template),
                 'fields' => array_map(
                     fn (CertificateFieldKey $field): array => [
                         'key' => $field->value,
                         'label' => $field->label(),
                         'qr' => $field->isQr(),
+                        'editable' => $field->isEditableText(),
+                        'lines' => $field->maxLines(),
+                        'lineHeight' => $field->lineHeight(),
                     ],
                     CertificateFieldKey::cases(),
                 ),
@@ -69,6 +89,7 @@ class CertificateDesignerController extends Controller
             $request->user(),
             $request->input('hours'),
             $request->input('elements', []),
+            $request->boolean('official_background'),
         );
 
         return response()->json([
@@ -91,6 +112,26 @@ class CertificateDesignerController extends Controller
             'message' => 'تم رفع خلفية الشهادة.',
             'backgroundUrl' => PublicDiskPath::url($template->background_path),
         ]);
+    }
+
+    public function storeLogo(StoreCertificateLogoRequest $request, TrainingProgram $program): JsonResponse
+    {
+        $this->authorizeDesigner($request, $program);
+
+        $template = $this->designs->storeLogo($program, $request->user(), $request->file('logo'));
+
+        return response()->json([
+            'message' => 'تم رفع شعار البرنامج.',
+            'logoUrl' => PublicDiskPath::url($template->logo_path),
+        ]);
+    }
+
+    public function removeLogo(Request $request, TrainingProgram $program): JsonResponse
+    {
+        $this->authorizeDesigner($request, $program);
+        $this->designs->removeLogo($program, $request->user());
+
+        return response()->json(['message' => 'أُزيل الشعار، ويظهر اسم البرنامج مكانه.']);
     }
 
     public function preview(Request $request, TrainingProgram $program): Response

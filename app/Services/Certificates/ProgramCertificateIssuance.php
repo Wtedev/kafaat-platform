@@ -148,13 +148,7 @@ final class ProgramCertificateIssuance
 
     private function backgroundFileExists(TrainingProgram $program): bool
     {
-        $program->loadMissing('certificateTemplate');
-        $relative = PublicDiskPath::normalize($program->certificateTemplate?->background_path);
-        if ($relative === null || str_starts_with($relative, 'http://') || str_starts_with($relative, 'https://')) {
-            return false;
-        }
-
-        return Storage::disk('public')->exists($relative);
+        return CertificateDefaultDesign::isPrintable($program);
     }
 
     private function pdfIsReady(Certificate $certificate): bool

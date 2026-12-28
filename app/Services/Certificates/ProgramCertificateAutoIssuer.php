@@ -6,9 +6,7 @@ use App\Enums\SurveyType;
 use App\Jobs\IssueProgramCertificateJob;
 use App\Models\ProgramRegistration;
 use App\Models\TrainingProgram;
-use App\Support\PublicDiskPath;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * Issues a program certificate (PDF + email) as soon as a registration meets the
@@ -116,7 +114,7 @@ final class ProgramCertificateAutoIssuer
             return false;
         }
 
-        if (! $this->backgroundExists($program)) {
+        if (! CertificateDefaultDesign::isSaved($program)) {
             Log::warning('Certificate auto-issue skipped: program has no saved certificate design.', [
                 'training_program_id' => $program->getKey(),
             ]);
@@ -125,17 +123,6 @@ final class ProgramCertificateAutoIssuer
         }
 
         return true;
-    }
-
-    private function backgroundExists(TrainingProgram $program): bool
-    {
-        $program->loadMissing('certificateTemplate');
-        $relative = PublicDiskPath::normalize($program->certificateTemplate?->background_path);
-        if ($relative === null || str_starts_with($relative, 'http://') || str_starts_with($relative, 'https://')) {
-            return false;
-        }
-
-        return Storage::disk('public')->exists($relative);
     }
 
     /**

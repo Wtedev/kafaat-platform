@@ -4,7 +4,13 @@ namespace App\Enums;
 
 enum CertificateFieldKey: string
 {
+    case ProgramLogo = 'program_logo';
+    case CertificateType = 'certificate_type';
+    case Intro = 'intro';
+    case Greeting = 'greeting';
     case BeneficiaryName = 'beneficiary_name';
+    case Body = 'body';
+    case Closing = 'closing';
     case ProgramTitle = 'program_title';
     case IssueDate = 'issue_date';
     case StartDate = 'start_date';
@@ -16,6 +22,12 @@ enum CertificateFieldKey: string
     public function label(): string
     {
         return match ($this) {
+            self::ProgramLogo => 'شعار البرنامج',
+            self::CertificateType => 'نوع الشهادة',
+            self::Intro => 'الافتتاحية',
+            self::Greeting => 'عبارة التقديم',
+            self::Body => 'نص الشهادة',
+            self::Closing => 'الخاتمة',
             self::BeneficiaryName => 'اسم المستفيد',
             self::ProgramTitle => 'اسم البرنامج',
             self::IssueDate => 'تاريخ الإصدار',
@@ -30,5 +42,25 @@ enum CertificateFieldKey: string
     public function isQr(): bool
     {
         return $this === self::VerificationQr;
+    }
+
+    /** Wording staff can rewrite. Every other field prints stored data. */
+    public function isEditableText(): bool
+    {
+        return in_array($this, [self::CertificateType, self::Intro, self::Greeting, self::Body, self::Closing], true);
+    }
+
+    /** Lines the text may wrap onto before it shrinks to fit. */
+    public function maxLines(): int
+    {
+        return match ($this) {
+            self::ProgramLogo, self::Body => 3,
+            default => 1,
+        };
+    }
+
+    public function lineHeight(): float
+    {
+        return $this === self::Body ? 1.5 : 1.2;
     }
 }

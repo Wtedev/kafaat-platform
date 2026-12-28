@@ -6,6 +6,7 @@ use App\Enums\CertificateFieldKey;
 use App\Models\Certificate;
 use App\Models\CertificateTemplate;
 use App\Models\TrainingProgram;
+use App\Services\Certificates\CertificateDefaultDesign;
 use App\Services\Certificates\CertificateFieldValues;
 use App\Services\Certificates\CertificateQr;
 use Illuminate\Support\Facades\Log;
@@ -23,12 +24,15 @@ class CertificatePdfService
 
     private const PAGE_HEIGHT_MM = 210.0;
 
+    /** Tallest program logo that stays inside the coloured shape. Also used by the designer. */
+    public const LOGO_HEIGHT_MM = 34.0;
+
     /**
      * Generate a PDF for the given certificate and persist it to the public disk at
      * certificates/{certificate_number}.pdf (under storage/app/public).
      *
-     * A training program with a saved background uses that design. Every other
-     * certificate keeps the original IBM Plex template.
+     * A training program uses its saved design, or the official Kafaat design when
+     * none was saved. Every other certificate keeps the original IBM Plex template.
      *
      * @return string Path relative to the public disk root (e.g. certificates/CERT-....pdf).
      */
@@ -76,7 +80,7 @@ class CertificatePdfService
         try {
             $binary = $this->renderPreview($program);
         } catch (RuntimeException) {
-            abort(422, 'احفظ تصميم الشهادة أولاً.');
+            abort(422, 'ملف خلفية الشهادة مفقود. أعد رفعه أولاً.');
         }
 
         return response($binary, 200, [
@@ -98,9 +102,9 @@ class CertificatePdfService
 
     public function renderPreview(TrainingProgram $program): string
     {
-        $template = $this->savedDesign($program);
+        $template = CertificateDefaultDesign::resolve($program);
         if (! $template instanceof CertificateTemplate) {
-            throw new RuntimeException('Save a certificate design with a background before rendering a preview.');
+            throw new RuntimeException('The certificate background file is missing.');
         }
 
         return $this->renderDesign($template, CertificateFieldValues::forPreview($program));
@@ -110,28 +114,13 @@ class CertificatePdfService
     {
         $program = $certificate->certificateable;
         if ($program instanceof TrainingProgram) {
-            $template = $this->savedDesign($program);
+            $template = CertificateDefaultDesign::resolve($program);
             if ($template instanceof CertificateTemplate) {
                 return $this->renderDesign($template, CertificateFieldValues::forCertificate($certificate));
             }
         }
 
         return $this->renderLegacy($certificate);
-    }
-
-    private function savedDesign(TrainingProgram $program): ?CertificateTemplate
-    {
-        $program->loadMissing('certificateTemplate');
-        $template = $program->certificateTemplate;
-        if (! $template instanceof CertificateTemplate || blank($template->background_path)) {
-            return null;
-        }
-
-        if (! Storage::disk('public')->exists($template->background_path)) {
-            return null;
-        }
-
-        return $template;
     }
 
     /**
@@ -143,7 +132,7 @@ class CertificatePdfService
         // Image() writes straight into the document buffer until a page is open,
         // which shifts the cross-reference table and makes the PDF unreadable.
         $mpdf->AddPage();
-        $source = Storage::disk('public')->path((string) $template->background_path);
+        $source = CertificateDefaultDesign::backgroundFile($template);
         $background = $this->jpegForPdf($source);
         try {
             $mpdf->Image($background, 0, 0, self::PAGE_WIDTH_MM, self::PAGE_HEIGHT_MM, '', '', true, false);
@@ -159,7 +148,11 @@ class CertificatePdfService
             }
 
             $field = CertificateFieldKey::tryFrom($key);
-            if ($field === null) {
+            if ($field === null || ($element['hidden'] ?? false) === true) {
+                continue;
+            }
+
+            if ($field === CertificateFieldKey::ProgramLogo && $this->drawLogo($mpdf, $element, $template->logo_path)) {
                 continue;
             }
 
@@ -169,7 +162,7 @@ class CertificatePdfService
                 continue;
             }
 
-            $this->drawText($mpdf, $element, $values[$key]);
+            $this->drawText($mpdf, $element, $values[$key], $field);
         }
 
         return $this->binary($mpdf);
@@ -198,7 +191,7 @@ class CertificatePdfService
     /**
      * @param  array<string, mixed>  $element
      */
-    private function drawText(Mpdf $mpdf, array $element, string $text): void
+    private function drawText(Mpdf $mpdf, array $element, string $text, CertificateFieldKey $field): void
     {
         if ($text === '') {
             return;
@@ -208,8 +201,6 @@ class CertificatePdfService
         $centerX = self::PAGE_WIDTH_MM * $this->bounded($element['x'] ?? 50, 0, 100) / 100;
         $centerY = self::PAGE_HEIGHT_MM * $this->bounded($element['y'] ?? 50, 0, 100) / 100;
         $size = $this->bounded($element['size'] ?? 16, 8, 96);
-        // Same model as the designer canvas: a line box of font-size × 1.2, centered on (x, y).
-        $boxHeight = ($size * 25.4 / 72) * 1.2;
         [$font, $weight] = $this->fontFace($element);
         $align = in_array($element['align'] ?? 'center', ['right', 'center', 'left'], true)
             ? $element['align']
@@ -218,10 +209,23 @@ class CertificatePdfService
             ? $element['color']
             : '#1a1a1a';
         $safe = htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $html = '<div style="font-family: '.$font.'; font-weight: '.$weight.'; font-size: '.$size.'pt; color: '.$color.'; text-align: '.$align.'; direction: rtl; line-height: 1.2;">'.$safe.'</div>';
+        $lineHeight = $field->lineHeight();
+        $html = fn (float $points): string => '<div style="width: '.$width.'mm; font-family: '.$font.'; font-weight: '.$weight.'; font-size: '.$points.'pt; color: '.$color.'; text-align: '.$align.'; direction: rtl; line-height: '.$lineHeight.';">'.$safe.'</div>';
+
+        // Same model as the designer canvas: the text block is centered on (x, y). Text that
+        // may wrap keeps its size up to the field's line limit, then shrinks.
+        $boxHeight = ($size * 25.4 / 72) * $lineHeight;
+        if ($field->maxLines() > 1) {
+            $limit = $boxHeight * $field->maxLines() + 0.5;
+            $boxHeight = $mpdf->_getHtmlHeight($html($size));
+            while ($boxHeight > $limit && $size > 8) {
+                $size = max(8, $size - 0.5);
+                $boxHeight = $mpdf->_getHtmlHeight($html($size));
+            }
+        }
 
         $mpdf->WriteFixedPosHTML(
-            $html,
+            $html($size),
             $centerX - ($width / 2),
             $centerY - ($boxHeight / 2),
             $width,
@@ -231,6 +235,35 @@ class CertificatePdfService
             // wrapping onto the design below it.
             'auto',
         );
+    }
+
+    /**
+     * Fits the uploaded program logo inside its box without stretching it. Returns false
+     * when there is no logo file, so the program title prints in its place.
+     *
+     * @param  array<string, mixed>  $element
+     */
+    private function drawLogo(Mpdf $mpdf, array $element, ?string $path): bool
+    {
+        if (blank($path) || ! Storage::disk('public')->exists($path)) {
+            return false;
+        }
+
+        $file = Storage::disk('public')->path($path);
+        $pixels = @getimagesize($file);
+        if ($pixels === false || $pixels[0] < 1 || $pixels[1] < 1) {
+            return false;
+        }
+
+        $boxWidth = self::PAGE_WIDTH_MM * $this->bounded($element['width'] ?? 16, 1, 100) / 100;
+        $scale = min($boxWidth / $pixels[0], self::LOGO_HEIGHT_MM / $pixels[1]);
+        $width = $pixels[0] * $scale;
+        $height = $pixels[1] * $scale;
+        $centerX = self::PAGE_WIDTH_MM * $this->bounded($element['x'] ?? 50, 0, 100) / 100;
+        $centerY = self::PAGE_HEIGHT_MM * $this->bounded($element['y'] ?? 50, 0, 100) / 100;
+        $mpdf->Image($file, $centerX - ($width / 2), $centerY - ($height / 2), $width, $height, '', '', true, false);
+
+        return true;
     }
 
     /**

@@ -23,6 +23,7 @@ class SaveCertificateDesignRequest extends FormRequest
         return [
             'hours' => ['nullable', 'numeric', 'min:0', 'max:9999.99'],
             'elements' => ['present', 'array'],
+            'official_background' => ['sometimes', 'boolean'],
         ];
     }
 

@@ -30,7 +30,7 @@ final class CertificateFieldValues
             : null;
         $program?->loadMissing('certificateTemplate');
 
-        return self::pack(
+        return self::withTexts($program, self::pack(
             name: $certificate->user?->certificateName() ?? '',
             title: (string) ($certificate->certificateable->title ?? ''),
             issuedAt: $certificate->issued_at,
@@ -39,7 +39,7 @@ final class CertificateFieldValues
             hours: $program?->certificateTemplate?->hours,
             number: (string) $certificate->certificate_number,
             verificationCode: (string) $certificate->verification_code,
-        );
+        ));
     }
 
     /**
@@ -51,7 +51,7 @@ final class CertificateFieldValues
     {
         $program->loadMissing('certificateTemplate');
 
-        return self::pack(
+        return self::withTexts($program, self::pack(
             name: self::SAMPLE_NAME,
             title: (string) $program->title,
             issuedAt: Carbon::now(config('app.timezone')),
@@ -60,7 +60,47 @@ final class CertificateFieldValues
             hours: $program->certificateTemplate?->hours,
             number: self::SAMPLE_NUMBER,
             verificationCode: self::SAMPLE_CODE,
-        );
+        ));
+    }
+
+    /**
+     * Words staff can place inside a text, and the field each one prints.
+     *
+     * @return array<string, string>
+     */
+    public static function tokens(): array
+    {
+        return [
+            '{الاسم}' => CertificateFieldKey::BeneficiaryName->value,
+            '{البرنامج}' => CertificateFieldKey::ProgramTitle->value,
+            '{البداية}' => CertificateFieldKey::StartDate->value,
+            '{النهاية}' => CertificateFieldKey::EndDate->value,
+            '{الساعات}' => CertificateFieldKey::Hours->value,
+            '{تاريخ الإصدار}' => CertificateFieldKey::IssueDate->value,
+        ];
+    }
+
+    /**
+     * Adds the wording fields: the saved text, or the official text when it was not changed.
+     *
+     * @param  array<string, string>  $values
+     * @return array<string, string>
+     */
+    private static function withTexts(?TrainingProgram $program, array $values): array
+    {
+        if ($program === null) {
+            return $values;
+        }
+
+        $template = $program->certificateTemplate;
+        $replace = array_map(fn (string $key): string => $values[$key], self::tokens());
+        foreach (CertificateDefaultDesign::texts($program, $template?->hours) as $key => $default) {
+            $saved = $template?->elements[$key]['text'] ?? null;
+            $values[$key] = strtr(is_string($saved) ? $saved : $default, $replace);
+        }
+        $values[CertificateFieldKey::ProgramLogo->value] = $values[CertificateFieldKey::ProgramTitle->value];
+
+        return $values;
     }
 
     /**

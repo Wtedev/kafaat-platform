@@ -21,12 +21,20 @@
 
         <div class="certificate-designer__workspace">
             <aside class="certificate-designer__panel">
+                <label class="certificate-designer__hours" for="certificate-designer-preset">نوع الشهادة</label>
+                <select id="certificate-designer-preset">
+                    @foreach ($designer['official']['presets'] as $key => $preset)
+                        <option value="{{ $key }}">{{ $preset['label'] }}</option>
+                    @endforeach
+                    <option value="" hidden>نص مخصص</option>
+                </select>
+                <p class="certificate-designer__note">يغيّر العنوان والنصوص دفعة واحدة، ويمكن تعديل أي نص بالضغط عليه في الشهادة.</p>
                 <h2>الحقول</h2>
                 <ul class="certificate-designer__fields" id="certificate-designer-fields">
                     @foreach ($designer['fields'] as $field)
                         <li>
                             <label>
-                                <input type="checkbox" data-field="{{ $field['key'] }}" @checked(isset($designer['elements'][$field['key']]))>
+                                <input type="checkbox" data-field="{{ $field['key'] }}" @checked(isset($designer['elements'][$field['key']]) && ! ($designer['elements'][$field['key']]['hidden'] ?? false))>
                                 {{ $field['label'] }}
                             </label>
                         </li>
@@ -39,9 +47,14 @@
                 <label class="certificate-designer__hours" for="certificate-designer-end">تاريخ النهاية</label>
                 <input id="certificate-designer-end" type="date">
                 <p class="certificate-designer__note">يُملأ تاريخ البداية والنهاية تلقائياً من البرنامج، ويمكن تغييرهما.</p>
+                <label class="certificate-designer__upload" for="certificate-designer-logo">شعار البرنامج</label>
+                <input id="certificate-designer-logo" type="file" accept="image/png,image/jpeg">
+                <button class="sui-btn sui-btn--secondary sui-btn--md" type="button" id="certificate-designer-logo-remove" hidden>إزالة الشعار</button>
+                <p class="certificate-designer__note">يظهر اسم البرنامج حتى يُرفع الشعار. يُفضّل PNG أبيض بخلفية شفافة، بحد أقصى 2MB.</p>
                 <label class="certificate-designer__upload" for="certificate-designer-background">خلفية التصميم</label>
                 <input id="certificate-designer-background" type="file" accept="image/png,image/jpeg">
                 <p class="certificate-designer__note">مقاس A4 أفقي (297×210mm). PNG أو JPG، بحد أقصى 5MB.</p>
+                <button class="sui-btn sui-btn--secondary sui-btn--md" type="button" id="certificate-designer-official">استعادة القالب الرسمي</button>
             </aside>
 
             <main class="certificate-designer__stage">
@@ -55,6 +68,11 @@
                 <h2>إعدادات العنصر</h2>
                 <p class="certificate-designer__empty" id="certificate-designer-empty">اختر عنصراً من الشهادة لتعديل خطه وموضعه.</p>
                 <div id="certificate-designer-settings-form" hidden>
+                    <div id="certificate-text-box" hidden>
+                        <label for="certificate-text">النص</label>
+                        <textarea id="certificate-text" rows="5" maxlength="600"></textarea>
+                        <p class="certificate-designer__note">تُستبدل هذه الكلمات ببيانات كل شهادة: {{ implode(' ', array_keys($designer['tokens'])) }}</p>
+                    </div>
                     <label class="is-text-only" for="certificate-font">الخط</label>
                     <select class="is-text-only" id="certificate-font">
                         <option value="shamel">شامل</option>
@@ -72,7 +90,7 @@
                         <option value="heavy" data-fonts="diodrum">ثقيل</option>
                     </select>
                     <label for="certificate-size">الحجم</label>
-                    <input id="certificate-size" type="number" min="8" max="96" step="1">
+                    <input id="certificate-size" type="number" min="8" max="96" step="0.5">
                     <p class="certificate-designer__unit" id="certificate-size-unit">نقطة</p>
                     <label class="is-text-only" for="certificate-color">اللون</label>
                     <div class="certificate-designer__color is-text-only">
@@ -86,7 +104,7 @@
                         <button type="button" data-align="left">يسار</button>
                     </div>
                     <label class="is-text-only" for="certificate-width">العرض (%)</label>
-                    <input class="is-text-only" id="certificate-width" type="number" min="1" max="100" step="1">
+                    <input class="is-text-only" id="certificate-width" type="number" min="1" max="100" step="0.1">
                 </div>
             </aside>
         </div>

@@ -10,6 +10,7 @@ class CertificateTemplate extends Model
     protected $fillable = [
         'training_program_id',
         'background_path',
+        'logo_path',
         'elements',
         'hours',
         'updated_by',
