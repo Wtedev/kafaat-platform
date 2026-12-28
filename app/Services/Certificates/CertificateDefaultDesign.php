@@ -27,7 +27,7 @@ final class CertificateDefaultDesign
     public const ASSET = 'images/certificates/kafaat-default.jpg';
 
     /** Raise it whenever an artwork file changes. */
-    private const ASSET_VERSION = 3;
+    private const ASSET_VERSION = 4;
 
     public const DEFAULT_PRESET = 'completion';
 
