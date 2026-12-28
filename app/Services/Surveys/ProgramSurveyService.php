@@ -45,7 +45,7 @@ final class ProgramSurveyService
 
     /**
      * Pre survey shown as a popup when a beneficiary requests registration.
-     * This is the only way to answer it, so it ignores the open/close window.
+     * It ignores the open/close window, as the shared link does.
      * Returns null when the program has no pre questions or this user answered
      * it on an earlier registration.
      */
@@ -271,7 +271,7 @@ final class ProgramSurveyService
      */
     public function submit(ProgramSurvey $survey, int $registrationId, array $answers): void
     {
-        if (! $survey->isOpen()) {
+        if (! $survey->isShareable()) {
             throw ValidationException::withMessages([
                 'survey' => self::UNAVAILABLE_MESSAGE,
             ]);

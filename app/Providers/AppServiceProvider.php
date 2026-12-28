@@ -347,6 +347,32 @@ class AppServiceProvider extends ServiceProvider
                 });
         });
 
+        // رابط الاستبيان: حد أعلى لكل IP لأن القاعة كلها قد تجيب من شبكة واحدة
+        RateLimiter::for('survey-public-ip', function (Request $request): Limit {
+            return Limit::perMinute(60)
+                ->by('survey-ip|'.$request->ip())
+                ->response(function () {
+                    return back()->withErrors([
+                        'national_id' => 'تجاوزت عدد المحاولات. حاول بعد دقيقة.',
+                    ]);
+                });
+        });
+
+        RateLimiter::for('survey-public-identity', function (Request $request): Limit {
+            $normalized = IdentityNumberService::normalize((string) $request->input('national_id', ''));
+            $key = is_string($normalized) && IdentityNumberService::isValidFormat($normalized)
+                ? IdentityNumberService::generateLookupHash($normalized)
+                : 'invalid';
+
+            return Limit::perMinute(10)
+                ->by('survey-id|'.$key)
+                ->response(function () {
+                    return back()->withErrors([
+                        'national_id' => 'تجاوزت عدد المحاولات. حاول بعد دقيقة.',
+                    ]);
+                });
+        });
+
         // تسجيل الدخول: 5 محاولات لكل IP+بريد كل دقيقة (يقلل التشويه خلف NAT مع TrustProxies *)
         RateLimiter::for('login', function (Request $request): Limit {
             $email = EmailNormalizer::normalize((string) $request->input('email', ''));

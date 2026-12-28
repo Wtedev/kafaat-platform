@@ -81,6 +81,15 @@ class ProgramSurvey extends Model
         return $at->betweenIncluded($this->opens_at, $this->closes_at);
     }
 
+    /**
+     * Whether the shared link takes answers. Like the popups, it ignores the
+     * open/close dates, which staff can no longer see or change.
+     */
+    public function isShareable(): bool
+    {
+        return $this->program !== null && ! $this->program->trashed() && $this->questions()->exists();
+    }
+
     public function statusLabel(): string
     {
         return $this->isOpen() ? 'مفتوح' : 'مغلق';
