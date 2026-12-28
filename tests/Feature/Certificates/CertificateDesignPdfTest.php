@@ -68,7 +68,7 @@ class CertificateDesignPdfTest extends TestCase
         $this->assertSame(0, Certificate::query()->count());
     }
 
-    public function test_a_program_without_a_background_keeps_the_original_template(): void
+    public function test_a_program_without_a_saved_design_prints_the_official_kafaat_design(): void
     {
         $user = User::factory()->create([
             'name' => 'نورة البرنامج',
@@ -94,8 +94,9 @@ class CertificateDesignPdfTest extends TestCase
 
         $bytes = Storage::disk('public')->get($stored);
         $this->assertReadablePdf($bytes);
-        $this->assertStringContainsString('IBMPlexSansArabic', $bytes);
-        $this->assertStringNotContainsString('FFShamelFamily', $bytes);
+        $this->assertStringContainsString('DiodrumArabic', $bytes);
+        $this->assertStringContainsString('DCTDecode', $bytes);
+        $this->assertSame(0, CertificateTemplate::query()->count());
     }
 
     public function test_hours_print_without_trailing_zeros(): void

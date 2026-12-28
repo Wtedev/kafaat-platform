@@ -7,6 +7,7 @@ use App\Enums\ProgramStatus;
 use App\Models\ProgramSurvey;
 use App\Models\TrainingProgram;
 use App\Models\User;
+use App\Services\Certificates\CertificateDefaultDesign;
 use App\Services\ProgramActivity\ProgramActivityLog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -81,7 +82,10 @@ final class StaffProgramCopier
         }
 
         $copy->certificateTemplate()->create([
-            'background_path' => $this->copyFile($template->background_path, dirname((string) $template->background_path) ?: 'certificates'),
+            'background_path' => CertificateDefaultDesign::usesOfficialBackground($template)
+                ? $template->background_path
+                : $this->copyFile($template->background_path, dirname((string) $template->background_path) ?: 'certificates'),
+            'logo_path' => $this->copyFile($template->logo_path, dirname((string) $template->logo_path) ?: 'certificates'),
             'elements' => $template->elements,
             'hours' => $template->hours,
             'updated_by' => $actor->id,

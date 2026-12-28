@@ -27,7 +27,7 @@
     </div>
 
     @unless ($certBackgroundReady)
-        <p class="sui-alert sui-alert--warning" role="status">لم تُرفع خلفية للشهادة بعد. صمّم الشهادة أولاً ليتفعّل الإصدار.</p>
+        <p class="sui-alert sui-alert--warning" role="status">ملف خلفية الشهادة مفقود. أعد رفعه من «تصميم الشهادة» أو استعد القالب الرسمي ليتفعّل الإصدار.</p>
     @endunless
 
     <form method="GET" action="{{ $tabUrl }}" class="sui-cert-search">

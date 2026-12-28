@@ -10,6 +10,7 @@ use App\Models\ProgramAttendanceMark;
 use App\Models\ProgramRegistration;
 use App\Models\ProgramSurvey;
 use App\Models\TrainingProgram;
+use App\Services\Certificates\CertificateDefaultDesign;
 use App\Services\Certificates\ProgramCertificateAutoIssuer;
 use App\Services\Identity\IdentityNumberService;
 use App\Support\ArabicText;
@@ -17,7 +18,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 /**
  * The certificates tab: one row per accepted trainee with their check-in time on
@@ -321,9 +321,7 @@ final class StaffProgramCertificates
 
     public function backgroundReady(TrainingProgram $program): bool
     {
-        $path = $program->certificateTemplate()->value('background_path');
-
-        return filled($path) && Storage::disk('public')->exists((string) $path);
+        return CertificateDefaultDesign::isPrintable($program);
     }
 
     public static function surveyType(string $key): ?SurveyType

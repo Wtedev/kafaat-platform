@@ -112,6 +112,10 @@
     box-sizing: border-box;
 }
 
+[hidden] {
+    display: none !important;
+}
+
 html,
 body {
     margin: 0;
@@ -240,6 +244,18 @@ body {
     cursor: pointer;
 }
 
+.certificate-designer__panel textarea {
+    width: 100%;
+    margin-bottom: 4px;
+    border: 1px solid #e5e7eb;
+    border-radius: var(--sui-radius-sm);
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.6;
+    resize: vertical;
+}
+
 .certificate-designer__panel input,
 .certificate-designer__panel select {
     width: 100%;
@@ -304,6 +320,10 @@ body {
 }
 
 .certificate-designer__stage {
+    /* Stays in view while the side panels scroll. */
+    position: sticky;
+    top: 16px;
+    align-self: start;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -356,6 +376,16 @@ body {
     white-space: nowrap;
 }
 
+.certificate-element.is-multiline {
+    white-space: normal;
+}
+
+.certificate-element.has-logo {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
 .certificate-element.is-selected {
     outline: 1px dashed var(--sui-primary);
     outline-offset: 4px;
@@ -377,5 +407,9 @@ body {
 
     .certificate-designer__workspace {
         grid-template-columns: 1fr;
+    }
+
+    .certificate-designer__stage {
+        position: static;
     }
 }

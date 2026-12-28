@@ -14,6 +14,7 @@ use App\Models\ProgramSurvey;
 use App\Models\TrainingProgram;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Services\Certificates\CertificateDefaultDesign;
 use App\Services\Certificates\ProgramCertificateAutoIssuer;
 use App\Services\Certificates\ProgramCertificateEligibility;
 use App\Services\Certificates\ProgramCertificateIssuance;
@@ -135,7 +136,7 @@ class ProgramRegistrationCertificatesRelationManager extends RelationManager
                     ->label('إصدار الشهادات')
                     ->icon('heroicon-o-academic-cap')
                     ->color('success')
-                    ->disabled(fn (): bool => ! $this->savedBackgroundExists())
+                    ->disabled(fn (): bool => ! $this->designIsPrintable())
                     ->tooltip(fn (): ?string => $this->issueBlockedReason())
                     ->authorize(fn (): bool => $this->canIssueCertificates())
                     ->modalHeading('إصدار الشهادات')
@@ -378,7 +379,7 @@ class ProgramRegistrationCertificatesRelationManager extends RelationManager
             ->color('primary')
             ->authorize(fn (): bool => $this->canIssueCertificates())
             ->visible(fn (ProgramRegistration $record): bool => $this->issuedRow($record) === null)
-            ->disabled(fn (): bool => ! $this->savedBackgroundExists())
+            ->disabled(fn (): bool => ! $this->designIsPrintable())
             ->tooltip(fn (): ?string => $this->issueBlockedReason())
             ->requiresConfirmation()
             ->modalHeading('إصدار الشهادة')
@@ -414,7 +415,7 @@ class ProgramRegistrationCertificatesRelationManager extends RelationManager
             abort(403);
         }
 
-        if (! $this->savedBackgroundExists()) {
+        if (! $this->designIsPrintable()) {
             Notification::make()->title('ارفع خلفية الشهادة أولاً')->warning()->send();
 
             return;
@@ -575,8 +576,8 @@ class ProgramRegistrationCertificatesRelationManager extends RelationManager
             abort(403);
         }
 
-        if (! $this->savedBackgroundExists()) {
-            Notification::make()->title('احفظ تصميم الشهادة أولاً')->warning()->send();
+        if (! $this->designIsPrintable()) {
+            Notification::make()->title('ملف تصميم الشهادة مفقود، أعد رفعه')->warning()->send();
 
             return;
         }
@@ -763,14 +764,9 @@ class ProgramRegistrationCertificatesRelationManager extends RelationManager
         return route('certificates.download', ['certificate' => $row['id']]);
     }
 
-    private function savedBackgroundExists(): bool
+    private function designIsPrintable(): bool
     {
-        $template = $this->ownerProgram()->certificateTemplate;
-        if ($template === null || ! filled($template->background_path)) {
-            return false;
-        }
-
-        return Storage::disk('public')->exists($template->background_path);
+        return CertificateDefaultDesign::isPrintable($this->ownerProgram());
     }
 
     /**
@@ -779,13 +775,7 @@ class ProgramRegistrationCertificatesRelationManager extends RelationManager
      */
     private function issueBlockedReason(): ?string
     {
-        if ($this->savedBackgroundExists()) {
-            return null;
-        }
-
-        return filled($this->ownerProgram()->certificateTemplate?->background_path)
-            ? 'ملف تصميم الشهادة مفقود، أعد رفعه'
-            : 'احفظ تصميم الشهادة أولاً';
+        return $this->designIsPrintable() ? null : 'ملف تصميم الشهادة مفقود، أعد رفعه';
     }
 
     private function autoIssueAction(): Action
@@ -845,7 +835,7 @@ class ProgramRegistrationCertificatesRelationManager extends RelationManager
             return;
         }
 
-        if ($enabled && ! $this->savedBackgroundExists()) {
+        if ($enabled && ! CertificateDefaultDesign::isSaved($this->ownerProgram())) {
             Notification::make()->title('احفظ تصميم الشهادة أولاً')->warning()->send();
 
             return;

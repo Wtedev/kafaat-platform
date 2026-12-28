@@ -153,6 +153,8 @@ Route::middleware(['auth', 'otp.verified', 'operational'])
         Route::get('/certificate', [CertificateDesignerController::class, 'edit'])->name('edit');
         Route::post('/certificate', [CertificateDesignerController::class, 'update'])->name('update');
         Route::post('/certificate/background', [CertificateDesignerController::class, 'background'])->name('background');
+        Route::post('/certificate/logo', [CertificateDesignerController::class, 'storeLogo'])->name('logo');
+        Route::delete('/certificate/logo', [CertificateDesignerController::class, 'removeLogo'])->name('logo.remove');
         Route::get('/certificate/preview', [CertificateDesignerController::class, 'preview'])->name('preview');
         Route::get('/certificate/preview-page', [CertificateDesignerController::class, 'previewPage'])->name('preview-page');
     });

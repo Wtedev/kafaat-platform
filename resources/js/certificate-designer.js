@@ -18,7 +18,10 @@ function boot() {
 
     const saved = Array.isArray(data.elements) ? {} : (data.elements || {});
     const draft = structuredClone(saved);
-    const enabled = new Set(Object.keys(saved));
+    const enabled = new Set(Object.keys(saved).filter((key) => !saved[key].hidden));
+    const official = data.official;
+    let usesOfficial = Boolean(official.active);
+    let logoUrl = data.logoUrl || '';
     let selected = null;
     let dirty = false;
     let drag = null;
@@ -50,9 +53,16 @@ function boot() {
     if (endDateInput) {
         endDateInput.value = draft.end_date?.value || programDates.end_date || '';
     }
-    if (data.backgroundUrlImage) {
-        canvas.style.backgroundImage = `url("${data.backgroundUrlImage}")`;
-    }
+    let backgroundUrl = data.backgroundUrlImage || '';
+    const paintBackground = () => {
+        canvas.style.backgroundImage = backgroundUrl ? `url("${backgroundUrl}")` : '';
+    };
+    paintBackground();
+
+    const presetInput = document.getElementById('certificate-designer-preset');
+    const textBox = document.getElementById('certificate-text-box');
+    const textInput = document.getElementById('certificate-text');
+    const logoRemove = document.getElementById('certificate-designer-logo-remove');
 
     const setStatus = (message, kind = '') => {
         status.textContent = message;
@@ -67,6 +77,7 @@ function boot() {
     let baseline = '';
 
     const designSignature = () => JSON.stringify({
+        official: usesOfficial,
         hours: hours.value,
         startDate: startDateInput?.value || '',
         endDate: endDateInput?.value || '',
@@ -82,6 +93,8 @@ function boot() {
     const capture = () => ({
         draft: structuredClone(draft),
         enabled: [...enabled],
+        official: usesOfficial,
+        backgroundUrl,
         hours: hours.value,
         startDate: startDateInput?.value || '',
         endDate: endDateInput?.value || '',
@@ -125,6 +138,9 @@ function boot() {
         Object.assign(draft, state.draft);
         enabled.clear();
         state.enabled.forEach((key) => enabled.add(key));
+        usesOfficial = state.official;
+        backgroundUrl = state.backgroundUrl;
+        paintBackground();
         hours.value = state.hours;
         if (startDateInput && state.startDate !== undefined) {
             startDateInput.value = state.startDate;
@@ -148,6 +164,7 @@ function boot() {
                 node.classList.remove('is-selected');
             }
         });
+        syncPreset();
         hideGuides();
         if (state.selected && enabled.has(state.selected)) {
             select(state.selected);
@@ -201,6 +218,11 @@ function boot() {
     };
 
     const defaultElement = (key) => {
+        const placed = usesOfficial ? (official.elements[key] || official.optionalElements[key]) : official.elements[key];
+        if (placed) {
+            return structuredClone(placed);
+        }
+
         if (fieldByKey(key)?.qr) {
             return { x: 82, y: 78, size: 28 };
         }
@@ -221,7 +243,32 @@ function boot() {
 
     const printedDate = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.replaceAll('-', '/') : '');
 
+    const hasHours = () => Number(hours.value) > 0;
+
+    // The same sentence the server prints: the hours appear only once they are typed.
+    const presetText = (preset, key) => {
+        const text = official.presets[preset]?.texts[key] ?? '';
+
+        return key === 'body' && hasHours() ? text.replace(/\.$/, `${official.hoursDetail}.`) : text;
+    };
+
+    const templateText = (key) => draft[key]?.text ?? presetText(official.defaultPreset, key);
+
+    const syncPreset = () => {
+        const match = Object.keys(official.presets).find((preset) => (
+            Object.keys(official.presets[preset].texts).every((key) => templateText(key) === presetText(preset, key))
+        ));
+        presetInput.value = match || '';
+    };
+
     const textFor = (key) => {
+        if (fieldByKey(key)?.editable) {
+            return Object.entries(data.tokens).reduce(
+                (text, [token, field]) => text.replaceAll(token, textFor(field)),
+                templateText(key),
+            );
+        }
+
         if (key === 'hours') {
             const value = hours.value.trim();
             // Match the PDF: 12.00 shows as 12 and 12.50 as 12.5.
@@ -311,6 +358,18 @@ function boot() {
         }
 
         node.style.width = `${element.width}%`;
+        const image = node.querySelector('img');
+        if (image) {
+            const showLogo = logoUrl !== '';
+            node.classList.toggle('has-logo', showLogo);
+            image.hidden = !showLogo;
+            node.querySelector('span').hidden = showLogo;
+            node.style.height = showLogo ? `calc(${data.logoHeightMm} * 100cqw / 297)` : '';
+            if (showLogo) {
+                image.src = logoUrl;
+                return;
+            }
+        }
         node.style.fontFamily = fontFamily(element.font);
         node.style.fontWeight = fontWeight(element.weight);
         node.style.color = element.color;
@@ -320,6 +379,19 @@ function boot() {
         // cqw follows the canvas if the side panels change its width after the
         // first paint. A one-time pixel size stayed large and spilled off the page.
         node.style.fontSize = `calc(${Number(element.size)} * 100cqw / ${PAGE_WIDTH_PT})`;
+        const field = fieldByKey(key);
+        node.style.lineHeight = field.lineHeight;
+        if (field.lines > 1) {
+            // Wrap up to the field's line limit, then shrink, as the PDF does.
+            node.classList.add('is-multiline');
+            const limit = Number(element.size) * field.lineHeight * field.lines * (canvas.clientWidth / PAGE_WIDTH_PT) + 2;
+            let size = Number(element.size);
+            while (size > 8 && node.scrollHeight > limit) {
+                size = Math.max(8, size - 0.5);
+                node.style.fontSize = `calc(${size} * 100cqw / ${PAGE_WIDTH_PT})`;
+            }
+            return;
+        }
         const available = node.clientWidth;
         const needed = naturalTextWidth(node, span.textContent);
         const fitted = available > 0 && needed > available
@@ -360,6 +432,10 @@ function boot() {
         settings.classList.toggle('is-qr', Boolean(field.qr));
         sizeUnit.textContent = field.qr ? 'مليمتر' : 'نقطة';
         sizeInput.value = element.size;
+        textBox.hidden = !field.editable;
+        if (field.editable) {
+            textInput.value = templateText(key);
+        }
         if (!field.qr) {
             fontInput.value = element.font;
             element.weight = syncWeightOptions(element.font, element.weight || 'regular');
@@ -388,6 +464,12 @@ function boot() {
             node.append(image);
         } else {
             node.append(document.createElement('span'));
+            if (key === 'program_logo') {
+                const image = document.createElement('img');
+                image.alt = '';
+                image.hidden = true;
+                node.append(image);
+            }
         }
 
         node.addEventListener('pointerdown', (event) => {
@@ -454,6 +536,7 @@ function boot() {
         }
     });
 
+    syncPreset();
     baseline = designSignature();
     syncHistoryButtons();
 
@@ -565,20 +648,75 @@ function boot() {
         refreshSelected();
     });
 
+    rememberOnce(textInput);
+    textInput.addEventListener('input', () => {
+        const element = current();
+        if (!element || !fieldByKey(selected)?.editable) {
+            return;
+        }
+        // An emptied box goes back to the official wording. The checkbox hides the field.
+        if (textInput.value.trim() === '' || textInput.value === presetText(official.defaultPreset, selected)) {
+            delete element.text;
+        } else {
+            element.text = textInput.value;
+        }
+        syncPreset();
+        refreshSelected();
+    });
+    textInput.addEventListener('blur', () => {
+        if (selected && fieldByKey(selected)?.editable) {
+            textInput.value = templateText(selected);
+        }
+    });
+
+    const applyPreset = (preset) => {
+        Object.keys(official.presets[preset].texts).forEach((key) => {
+            draft[key] = draft[key] || defaultElement(key);
+            if (preset === official.defaultPreset) {
+                delete draft[key].text;
+            } else {
+                draft[key].text = presetText(preset, key);
+            }
+            paint(key);
+        });
+        if (usesOfficial && draft.beneficiary_name) {
+            Object.assign(draft.beneficiary_name, official.presets[preset].name);
+            paint('beneficiary_name');
+        }
+    };
+
+    presetInput.addEventListener('change', () => {
+        if (!official.presets[presetInput.value]) {
+            return;
+        }
+        pushUndo();
+        applyPreset(presetInput.value);
+        if (selected) {
+            select(selected);
+        }
+        markDirty();
+    });
+
     rememberOnce(hours);
+    hours.addEventListener('focus', () => {
+        hours.dataset.preset = presetInput.value;
+    });
     hours.addEventListener('input', () => {
-        if (enabled.has('hours')) {
-            paint('hours');
+        // Ready-made wording gains or drops the hours. Custom wording is never touched.
+        const preset = hours.dataset.preset ?? '';
+        if (preset !== '' && preset !== official.defaultPreset && draft.body) {
+            draft.body.text = presetText(preset, 'body');
+        }
+        syncPreset();
+        paintAll();
+        if (selected) {
+            select(selected);
         }
         markDirty();
     });
 
     const paintBoundaryDates = () => {
-        ['start_date', 'end_date'].forEach((key) => {
-            if (enabled.has(key)) {
-                paint(key);
-            }
-        });
+        paintAll();
         markDirty();
     };
 
@@ -719,10 +857,18 @@ function boot() {
             }
             elements[key] = element;
         });
+        // A changed date still prints inside the text while its own field is off.
+        [['start_date', startDateInput], ['end_date', endDateInput]].forEach(([key, input]) => {
+            const chosen = input?.value || '';
+            if (!enabled.has(key) && chosen && chosen !== (programDates[key] || '')) {
+                elements[key] = { ...(draft[key] || defaultElement(key)), value: chosen, hidden: true };
+            }
+        });
 
         return {
             hours: hours.value === '' ? null : Number(hours.value),
             elements,
+            official_background: usesOfficial,
         };
     };
 
@@ -744,6 +890,15 @@ function boot() {
             return false;
         }
         dirty = false;
+        baseline = designSignature();
+        if (usesOfficial) {
+            // Saving removed any earlier background file, so undo must not bring it back.
+            [undoStack, redoStack].forEach((stack) => {
+                const kept = stack.filter((shot) => JSON.parse(shot).official);
+                stack.splice(0, stack.length, ...kept);
+            });
+            syncHistoryButtons();
+        }
         setStatus(body.message || 'تم حفظ تصميم الشهادة.', 'ok');
         return true;
     };
@@ -784,8 +939,79 @@ function boot() {
             setStatus(firstError(body) || 'تعذر رفع الخلفية.', 'error');
             return;
         }
-        canvas.style.backgroundImage = `url("${body.backgroundUrl}")`;
+        usesOfficial = false;
+        backgroundUrl = body.backgroundUrl;
+        paintBackground();
+        markDirty();
+        // The previous file is gone, so earlier steps must show the new background.
+        [undoStack, redoStack].forEach((stack) => {
+            stack.forEach((shot, index) => {
+                const state = JSON.parse(shot);
+                if (!state.official) {
+                    stack[index] = JSON.stringify({ ...state, backgroundUrl });
+                }
+            });
+        });
         setStatus(body.message || 'تم رفع خلفية الشهادة.', 'ok');
+    });
+
+    const showLogo = (url) => {
+        logoUrl = url || '';
+        logoRemove.hidden = logoUrl === '';
+        if (enabled.has('program_logo')) {
+            paint('program_logo');
+        }
+    };
+    showLogo(logoUrl);
+
+    const sendLogo = async (method, form, failure) => {
+        const response = await fetch(data.logoStoreUrl, {
+            method,
+            headers: { Accept: 'application/json', 'X-CSRF-TOKEN': token },
+            body: form,
+        });
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) {
+            setStatus(firstError(body) || failure, 'error');
+            return;
+        }
+        showLogo(body.logoUrl);
+        setStatus(body.message, 'ok');
+    };
+
+    document.getElementById('certificate-designer-logo').addEventListener('change', async (event) => {
+        const file = event.target.files?.[0];
+        if (!file) {
+            return;
+        }
+        const form = new FormData();
+        form.append('logo', file);
+        setStatus('جارٍ رفع الشعار…');
+        await sendLogo('POST', form, 'تعذر رفع الشعار.');
+        event.target.value = '';
+    });
+
+    logoRemove.addEventListener('click', () => sendLogo('DELETE', undefined, 'تعذرت إزالة الشعار.'));
+
+    document.getElementById('certificate-designer-official').addEventListener('click', () => {
+        pushUndo();
+        usesOfficial = true;
+        backgroundUrl = official.backgroundUrl;
+        paintBackground();
+        Object.keys(draft).forEach((key) => delete draft[key]);
+        Object.assign(draft, structuredClone(official.elements));
+        fields.querySelectorAll('input[data-field]').forEach((input) => {
+            const key = input.dataset.field;
+            input.checked = Boolean(official.elements[key]);
+            if (input.checked) {
+                showField(key);
+            } else {
+                hideField(key);
+            }
+        });
+        syncPreset();
+        markDirty();
+        setStatus('عاد القالب الرسمي. اضغط حفظ لاعتماده.');
     });
 }
 

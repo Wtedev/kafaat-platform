@@ -36,7 +36,7 @@ class StaffProgramCertificateController extends Controller
         $back = redirect()->to(route('staff-ui.programs.tab', [$program, 'certificates']).$this->query($request));
 
         if (! $this->certificates->backgroundReady($program)) {
-            return $back->withErrors(['certificates' => 'يجب تصميم الشهادة ورفع خلفيتها أولاً.']);
+            return $back->withErrors(['certificates' => 'ملف خلفية الشهادة مفقود. أعد رفعه من تصميم الشهادة أولاً.']);
         }
 
         $requested = array_map('intval', array_filter((array) $request->input('ids', []), 'is_numeric'));
